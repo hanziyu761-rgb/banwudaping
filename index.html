@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>班务大屏 · 课前准备、今日作业与手机远程联动</title>
+  <!-- 加载 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 加载 Inter 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'PingFang SC', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            board: '0 10px 30px -8px rgba(0, 0, 0, 0.45)',
+            float: '0 20px 50px -12px rgba(0, 0, 0, 0.65)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 等宽数字对齐，避免倒计时与时钟走秒抖动 */
+    .tabular-nums-lining {
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    /* 深色大屏主题变量（对齐视频左上角 6 套壁纸主题色卡） */
+    body[data-theme="midnight"] {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #242b52 0%, #161932 52%, #0f1123 100%);
+      --card-bg: rgba(28, 33, 64, 0.86);
+      --card-inner: rgba(20, 24, 48, 0.72);
+      --card-border: rgba(129, 140, 248, 0.18);
+    }
+    body[data-theme="ocean"] {
+      --bg-gradient: radial-gradient(circle at 20% 10%, #134e6f 0%, #0d2b45 55%, #071929 100%);
+      --card-bg: rgba(15, 46, 74, 0.86);
+      --card-inner: rgba(10, 32, 54, 0.74);
+      --card-border: rgba(56, 189, 248, 0.22);
+    }
+    body[data-theme="forest"] {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #134e4a 0%, #0f2f2e 55%, #081c1b 100%);
+      --card-bg: rgba(17, 56, 54, 0.86);
+      --card-inner: rgba(11, 38, 37, 0.74);
+      --card-border: rgba(52, 211, 153, 0.2);
+    }
+    body[data-theme="violet"] {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #3b1d6e 0%, #221142 55%, #130926 100%);
+      --card-bg: rgba(44, 22, 82, 0.86);
+      --card-inner: rgba(28, 13, 54, 0.74);
+      --card-border: rgba(192, 132, 252, 0.22);
+    }
+    body[data-theme="crimson"] {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #5b1d35 0%, #321020 55%, #1c0811 100%);
+      --card-bg: rgba(66, 22, 40, 0.86);
+      --card-inner: rgba(42, 13, 25, 0.74);
+      --card-border: rgba(251, 113, 133, 0.22);
+    }
+    body[data-theme="slate"] {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #27303f 0%, #171d27 55%, #0d1117 100%);
+      --card-bg: rgba(31, 39, 52, 0.88);
+      --card-inner: rgba(20, 25, 35, 0.76);
+      --card-border: rgba(148, 163, 184, 0.2);
+    }
+
+    body.board-surface {
+      background: var(--bg-gradient);
+      color: #f8fafc;
+    }
+
+    .glass-panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+    }
+
+    .glass-subpanel {
+      background: var(--card-inner);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* 细腻滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.6; }
+    }
+    .animate-pulse-dot {
+      animation: pulseDot 1.6s infinite ease-in-out;
+    }
+
+    @keyframes floatPet {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-pet {
+      animation: floatPet 3.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body data-theme="midnight" class="board-surface antialiased min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-white">
+  <!-- 顶部主导航栏 -->
+  <header class="w-full border-b border-white/10 bg-slate-950/45 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1760px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- 左侧：班级标题 + 班务设置 + 6色主题圆点 -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shadow-sm">
+            班
+          </div>
+          <span id="topClassNameLabel" class="font-extrabold text-base sm:text-xl tracking-tight text-white">
+            三年级5班
+          </span>
+        </div>
+
+        <button
+          id="openSettingsModalBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1.5"
+        >
+          <span>⚙️</span>
+          <span>班务设置</span>
+        </button>
+
+        <!-- 壁纸主题色卡圆点 -->
+        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 border border-white/10" title="切换大屏壁纸主题色">
+          <button type="button" data-theme-id="midnight" class="theme-dot w-4 h-4 rounded-full bg-indigo-900 ring-2 ring-white transition" aria-label="深邃蓝紫"></button>
+          <button type="button" data-theme-id="ocean" class="theme-dot w-4 h-4 rounded-full bg-sky-600 opacity-75 hover:opacity-100 transition" aria-label="深海蔚蓝"></button>
+          <button type="button" data-theme-id="forest" class="theme-dot w-4 h-4 rounded-full bg-emerald-600 opacity-75 hover:opacity-100 transition" aria-label="森林青绿"></button>
+          <button type="button" data-theme-id="violet" class="theme-dot w-4 h-4 rounded-full bg-purple-600 opacity-75 hover:opacity-100 transition" aria-label="星云紫罗兰"></button>
+          <button type="button" data-theme-id="crimson" class="theme-dot w-4 h-4 rounded-full bg-rose-600 opacity-75 hover:opacity-100 transition" aria-label="绛红暖调"></button>
+          <button type="button" data-theme-id="slate" class="theme-dot w-4 h-4 rounded-full bg-slate-600 opacity-75 hover:opacity-100 transition" aria-label="极简石板灰"></button>
+        </div>
+      </div>
+
+      <!-- 中间：班务大屏 / 监考大屏 胶囊切换 -->
+      <div class="inline-flex rounded-full bg-white/10 p-1 border border-white/15" role="group" aria-label="大屏模式切换">
+        <button
+          id="modeClassBoardBtn"
+          type="button"
+          class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition bg-blue-600 text-white shadow"
+        >
+          班务大屏
+        </button>
+        <button
+          id="modeExamBoardBtn"
+          type="button"
+          class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition text-slate-300 hover:text-white"
+        >
+          监考大屏
+        </button>
+      </div>
+
+      <!-- 右侧：大屏端 / 手机遥控端切换 + 实时数字时钟日期 + 云同步 + 全屏 -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="inline-flex rounded-full bg-white/10 p-1 border border-white/15">
+          <button
+            id="switchToBoardBtn"
+            type="button"
+            class="px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition"
+          >
+            📺 大屏端
+          </button>
+          <button
+            id="switchToRemoteBtn"
+            type="button"
+            class="px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition"
+          >
+            📱 手机遥控
+          </button>
+        </div>
+
+        <div class="hidden xl:flex flex-col items-end leading-tight pr-1">
+          <span id="headerClock" class="text-xl font-black tracking-wider text-white tabular-nums-lining">--:--:--</span>
+          <span id="headerDate" class="text-[11px] text-slate-300 font-medium">----年--月--日</span>
+        </div>
+
+        <button
+          id="toggleCloudConfigBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-100 border border-white/15 transition flex items-center gap-1.5"
+          title="配置跨设备免费云同步或查看房间号"
+        >
+          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="syncStatusText">本地同步</span>
+        </button>
+
+        <button
+          id="fullscreenBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1"
+        >
+          <span>⛶</span>
+          <span id="fullscreenLabel" class="hidden sm:inline">全屏</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 友好通知提示条（替代 alert / confirm） -->
+  <div id="toastBanner" class="max-w-[1760px] w-full mx-auto px-4 sm:px-6 mt-3 hidden z-40">
+    <div class="rounded-2xl px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 bg-slate-900/95 border border-sky-400/40 text-white shadow-float">
+      <div class="flex items-center gap-2.5">
+        <span id="toastIcon">ℹ️</span>
+        <span id="toastMessage"></span>
+      </div>
+      <button id="closeToastBtn" type="button" class="text-slate-400 hover:text-white px-2 py-0.5 rounded-lg text-xs">关闭</button>
+    </div>
+  </div>
+
+  <!-- 云同步与房间配置抽屉 -->
+  <section id="cloudConfigDrawer" class="max-w-[1760px] w-full mx-auto px-4 sm:px-6 pt-3 hidden">
+    <div class="glass-panel rounded-3xl p-5 sm:p-6 shadow-float text-slate-100">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-white">☁️ 手机遥控与免费云端同步配置</h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            教室大屏与老师手机保持相同「班级房间号」即可实时联动；配置免费 Firebase Realtime Database URL 后支持跨楼层/4G网络遥控。
+          </p>
+        </div>
+        <button id="closeCloudConfigBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white">
+          收起面板
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-4">
+        <div class="lg:col-span-3 space-y-1.5">
+          <label for="roomIdInput" class="block text-xs font-bold text-slate-300">班级房间号</label>
+          <div class="flex gap-2">
+            <input
+              id="roomIdInput"
+              type="text"
+              placeholder="例如：305"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950/60 border border-white/15 text-sm font-extrabold text-white outline-none focus:border-sky-400"
+            />
+            <button id="applyRoomBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shrink-0">
+              切换
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 space-y-1.5">
+          <label for="firebaseUrlInput" class="block text-xs font-bold text-slate-300">
+            免费云端地址（Firebase Realtime Database URL，留空则使用本机多标签实时同步）
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="firebaseUrlInput"
+              type="url"
+              placeholder="https://your-project-default-rtdb.firebaseio.com"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-950/60 border border-white/15 text-sm text-white outline-none focus:border-sky-400"
+            />
+            <button id="saveCloudConfigBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">
+              保存并连接
+            </button>
+            <button id="clearCloudConfigBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-200 shrink-0">
+              切回本地
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-3 space-y-1.5">
+          <span class="block text-xs font-bold text-slate-300">快捷分享链接</span>
+          <div class="flex gap-2">
+            <button id="copyRemoteLinkBtn" type="button" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30">
+              📱 复制手机遥控链接
+            </button>
+            <button id="copyBoardLinkBtn" type="button" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15">
+              📺 复制大屏链接
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主工作区 -->
+  <main id="appMain" class="max-w-[1760px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 flex-1"></main>
+
+  <!-- 弹窗 1：班务设置中心 -->
+  <div id="settingsModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-slate-900 border border-white/15 rounded-3xl shadow-float w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden text-slate-100">
+      <div class="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-950/50">
+        <div class="flex items-center gap-3">
+          <button id="closeSettingsModalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">
+            ← 返回大屏
+          </button>
+          <h2 class="text-base sm:text-lg font-extrabold text-white">班务设置 · <span id="settingsClassTitle">三年级5班</span></h2>
+        </div>
+        <div class="inline-flex rounded-xl bg-white/10 p-1">
+          <button type="button" data-settings-tab="general" class="settings-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">基础与公告</button>
+          <button type="button" data-settings-tab="schedule" class="settings-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white">课程表设置</button>
+          <button type="button" data-settings-tab="duty" class="settings-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white">值日表设置</button>
+        </div>
+      </div>
+      <div id="settingsModalBody" class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：添加 / 编辑学科作业模态框 -->
+  <div id="subjectModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-3xl shadow-float w-full max-w-lg overflow-hidden text-slate-100">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+        <h3 id="subjectModalTitle" class="text-base sm:text-lg font-extrabold text-white">添加学科作业</h3>
+        <button id="closeSubjectModalBtn" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-2">×</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label for="modalSubjectName" class="block text-xs font-bold text-slate-300 mb-1.5">学科名称</label>
+          <div class="flex gap-2">
+            <input
+              id="modalSubjectName"
+              type="text"
+              placeholder="例如：语文、数学、英语"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-sm font-bold text-white outline-none focus:border-blue-500"
+            />
+            <select id="modalSubjectPreset" class="px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-xs font-bold text-slate-200 outline-none">
+              <option value="">快捷选科</option>
+              <option value="语文">语文</option>
+              <option value="数学">数学</option>
+              <option value="英语">英语</option>
+              <option value="科学">科学</option>
+              <option value="道法">道法</option>
+              <option value="历史">历史</option>
+              <option value="物理">物理</option>
+              <option value="生物">生物</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="modalSubjectContent" class="block text-xs font-bold text-slate-300 mb-1.5">作业内容（每行一项作业）</label>
+          <textarea
+            id="modalSubjectContent"
+            rows="5"
+            placeholder="1. 复习背诵《语文园地三》&#10;2. 完成习作练习"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/15 text-sm text-white leading-relaxed outline-none focus:border-blue-500"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button
+            id="deleteSubjectModalBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 hidden"
+          >
+            删除学科作业
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelSubjectModalBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-200">
+              取消
+            </button>
+            <button id="saveSubjectModalBtn" type="button" class="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white">
+              保存
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：单板块全屏放大聚焦视图 -->
+  <div id="focusModal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md hidden flex-col text-white">
+    <div class="px-5 sm:px-8 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-900/70">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-blue-600/30 border border-blue-400/30 text-blue-200 text-xs font-bold" id="focusNextLessonBadge">
+          距离上课 06:54
+        </span>
+        <div class="inline-flex rounded-full bg-white/10 p-1 border border-white/15">
+          <button type="button" data-focus-tab="homework" class="focus-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold">今日作业</button>
+          <button type="button" data-focus-tab="schedule" class="focus-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold">今日课表</button>
+          <button type="button" data-focus-tab="duty" class="focus-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold">今日值日</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-slate-300 font-semibold">字号</span>
+        <button id="focusFontDecBtn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-sm">-</button>
+        <span id="focusFontLabel" class="text-xs font-extrabold tabular-nums-lining w-12 text-center">100%</span>
+        <button id="focusFontIncBtn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-sm">+</button>
+        <button id="closeFocusModalBtn" type="button" class="ml-2 px-4 py-1.5 rounded-full bg-white text-slate-950 hover:bg-slate-200 text-xs font-extrabold">
+          退出放大 (ESC)
+        </button>
+      </div>
+    </div>
+
+    <div id="focusModalBody" class="flex-1 overflow-y-auto p-6 sm:p-10 max-w-[1680px] w-full mx-auto"></div>
+  </div>
+
+  <!-- 弹窗 4：全屏大字喊话提醒遮罩 -->
+  <div id="shoutOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center p-6 text-center">
+    <div class="max-w-4xl w-full rounded-3xl bg-gradient-to-br from-blue-900/90 via-slate-900 to-indigo-950 border border-blue-400/40 p-8 sm:p-14 shadow-float space-y-6">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-sm font-extrabold">
+        <span>📢 班级实时喊话广播</span>
+        <span id="shoutOverlayMeta" class="text-xs text-amber-100/80"></span>
+      </div>
+      <div id="shoutOverlayText" class="text-4xl sm:text-6xl lg:text-7xl font-black text-white leading-tight tracking-wide break-words">
+        请2号同学来办公室一趟
+      </div>
+      <div>
+        <button id="closeShoutOverlayBtn" type="button" class="px-6 py-2.5 rounded-full bg-white text-slate-900 hover:bg-slate-200 text-sm font-extrabold">
+          知道了（关闭提示）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 班务大屏 + 手机遥控端（完整成品版）
+     * 整合：
+     * 1. 顶部色卡壁纸切换、班务大屏/监考大屏切换、大屏端/手机遥控端切换
+     * 2. 今日课表（周几切换、当前节次高亮、班务设置内编辑/增删节次）
+     * 3. 今日作业 & 班级喊话切换（支持任意学科增删改、大屏语音朗读）
+     * 4. 课前纯倒计时 + 暖场提示语轮换 + 定时自动语音播报
+     * 5. 今日榜样（萌宠形象 + 徽章 + 积分展示）与考试倒计时公告
+     * 6. 今日值日表（按分工分组展示值日生，支持直接点击 +1 加分与全员加分）
+     * 7. 各板块独立放大视图（三板块切换、字号缩放、ESC 退出）
+     * 8. 监考大屏模式（时钟模式 / 倒计时模式、考试科目/时长/试卷页数/监考人配置）
+     * 9. 手机遥控端（改作业、发全屏大字+语音喊话、设倒计时、换榜样、开自动播报）
+     * 10. 本地多标签 StorageEvent + 可选 Firebase Realtime Database 云同步
+     */
+    (function () {
+      const CLOUD_CFG_KEY = 'class_board_cloud_cfg_v2';
+      const LOCAL_ROOM_PREFIX = 'class_board_room_v2_';
+      const clientId = 'client-' + Math.random().toString(36).slice(2, 9);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      let currentRole = urlParams.get('role') === 'remote' ? 'remote' : 'board';
+      let currentRoom = (urlParams.get('room') || '305').trim() || '305';
+
+      function loadCloudConfig() {
+        try {
+          const raw = localStorage.getItem(CLOUD_CFG_KEY);
+          if (!raw) return { firebaseUrl: '' };
+          const parsed = JSON.parse(raw);
+          return { firebaseUrl: (parsed.firebaseUrl || '').trim().replace(/\/+$/, '') };
+        } catch (e) {
+          return { firebaseUrl: '' };
+        }
+      }
+
+      function saveCloudConfig(cfg) {
+        try {
+          localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ firebaseUrl: (cfg.firebaseUrl || '').trim().replace(/\/+$/, '') }));
+        } catch (e) {
+          console.warn('保存云配置失败：', e);
+        }
+      }
+
+      let cloudConfig = loadCloudConfig();
+
+      // 预设科目视觉徽章映射
+      const SUBJECT_BADGE_MAP = {
+        语文: { shortTag: '语', tagBg: 'bg-blue-500' },
+        数学: { shortTag: '数', tagBg: 'bg-indigo-500' },
+        英语: { shortTag: '英', tagBg: 'bg-emerald-500' },
+        科学: { shortTag: '科', tagBg: 'bg-cyan-500' },
+        道法: { shortTag: '道', tagBg: 'bg-amber-500' },
+        历史: { shortTag: '史', tagBg: 'bg-orange-500' },
+        物理: { shortTag: '物', tagBg: 'bg-violet-500' },
+        生物: { shortTag: '生', tagBg: 'bg-teal-500' },
+      };
+
+      function buildSubjectMeta(name) {
+        const clean = (name || '学科').trim();
+        if (SUBJECT_BADGE_MAP[clean]) return SUBJECT_BADGE_MAP[clean];
+        const palette = ['bg-blue-500', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500', 'bg-cyan-500'];
+        const color = palette[clean.length % palette.length];
+        return { shortTag: clean.slice(0, 1) || '作', tagBg: color };
+      }
+
+      // 生成默认房间状态
+      function createDefaultState(roomName) {
+        return {
+          roomId: roomName,
+          className: roomName === '305' ? '三年级5班' : `${roomName}班`,
+          themeId: 'midnight',
+          boardSubMode: 'class', // 'class' | 'exam'
+          updatedAt: Date.now(),
+          updatedBy: clientId,
+          visibleModules: {
+            schedule: true,
+            homework: true,
+            duty: true,
+            countdownNotice: true,
+            roleModel: true,
+          },
+          countdownNotice: {
+            title: '期中考试',
+            targetDate: '',
+            fallbackDays: 4,
+          },
+          roleModel: {
+            studentName: '朱明哲',
+            badgeText: '今日榜样',
+            petEmoji: '🐧',
+            petName: '企鹅伙伴',
+            score: 15,
+          },
+          subjects: [
+            {
+              id: 'subj-yw',
+              shortTag: '语',
+              tagBg: 'bg-blue-500',
+              name: '语文',
+              content: '1. 复习背诵《语文园地三》\n2. 完成习作练习',
+            },
+            {
+              id: 'subj-yy',
+              shortTag: '英',
+              tagBg: 'bg-emerald-500',
+              name: '英语',
+              content: '1. Unit3默写订正',
+            },
+          ],
+          announcements: [
+            { id: 'ann-1', sender: '语文老师', time: '14:09', text: '2号来处办公室一趟', fullscreen: false },
+            { id: 'ann-2', sender: '语文老师', time: '14:16', text: '语文课代表来办公室', fullscreen: false },
+          ],
+          latestShout: null,
+          schedule: {
+            activeDayIndex: 0,
+            currentPeriodIndex: 5,
+            days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+            periods: [
+              { name: '第1节', start: '08:00', end: '08:40', subjects: ['物理', '语文', '数学', '英语', '语文', '自习', '阅读'] },
+              { name: '第2节', start: '08:50', end: '09:30', subjects: ['美术', '数学', '语文', '物理', '数学', '兴趣', '自习'] },
+              { name: '第3节', start: '09:40', end: '10:20', subjects: ['政治', '英语', '美术', '道法', '英语', '体育', '复习'] },
+              { name: '第4节', start: '10:30', end: '11:10', subjects: ['历史', '道法', '体育', '历史', '科学', '社团', '休息'] },
+              { name: '第5节', start: '11:20', end: '12:00', subjects: ['语文', '科学', '英语', '地理', '道法', '未安排', '未安排'] },
+              { name: '第6节', start: '13:05', end: '13:45', subjects: ['数学', '体育', '科学', '生物', '数学', '未安排', '未安排'] },
+              { name: '第7节', start: '13:55', end: '14:35', subjects: ['生物', '音乐', '道法', '体育', '美术', '未安排', '未安排'] },
+              { name: '第8节', start: '14:45', end: '15:25', subjects: ['体育', '美术', '班会', '劳动', '班会', '未安排', '未安排'] },
+            ],
+          },
+          duty: {
+            tasks: [
+              { id: 'd-1', name: '扫地', icon: '🧹', students: ['朱明哲', '宋雨馨'] },
+              { id: 'd-2', name: '拖地', icon: '🪣', students: ['罗晨曦', '李想'] },
+              { id: 'd-3', name: '擦黑板', icon: '🧽', students: ['董洁'] },
+              { id: 'd-4', name: '摆桌椅', icon: '🪑', students: ['郑凯文', '高翔'] },
+              { id: 'd-5', name: '倒垃圾', icon: '🗑️', students: ['韩雪'] },
+              { id: 'd-6', name: '擦窗台', icon: '🪟', students: ['余沐阳', '冯志远'] },
+            ],
+            scores: {
+              '朱明哲': 5,
+              '宋雨馨': 4,
+              '罗晨曦': 3,
+              '李想': 3,
+              '董洁': 4,
+              '郑凯文': 2,
+              '高翔': 2,
+              '韩雪': 5,
+              '余沐阳': 3,
+              '冯志远': 3,
+            },
+          },
+          countdown: {
+            initialSeconds: 414,
+            remainingSeconds: 414,
+            isRunning: true,
+            syncedAt: Date.now(),
+            triggeredThresholds: [],
+          },
+          prompts: [
+            '准备好下节课所需物品哦',
+            '课前两分钟：请把课本、练习本和笔摆在桌角，坐姿端正准备上课',
+            '核对今日各科作业要求，保持教室安静整洁',
+          ],
+          activePromptIndex: 0,
+          speech: {
+            autoEnabled: true,
+            intervalMinutes: 2,
+            countdownTriggers: [60, 10, 0],
+            rate: 1.0,
+            volume: 1.0,
+            mode: 'combined',
+            lastSpokenAt: '',
+            lastIntervalBucket: null,
+            commandSeq: 0,
+            commandText: '',
+          },
+          exam: {
+            mode: 'countdown',
+            schoolName: '实验小学',
+            subject: '语文',
+            durationMinutes: 120,
+            paperPages: 12,
+            paperSheets: 3,
+            invigilator: '李娟',
+            ruleText: '严肃考风考纪 认真答题',
+            remainingSeconds: 120 * 60,
+            isRunning: false,
+            syncedAt: Date.now(),
+          },
+        };
+      }
+
+      function normalizeState(raw, roomName) {
+        const base = createDefaultState(roomName);
+        if (!raw || typeof raw !== 'object') return base;
+        return {
+          ...base,
+          ...raw,
+          roomId: roomName,
+          className: raw.className || base.className,
+          themeId: raw.themeId || base.themeId,
+          boardSubMode: raw.boardSubMode === 'exam' ? 'exam' : 'class',
+          visibleModules: { ...base.visibleModules, ...(raw.visibleModules || {}) },
+          countdownNotice: { ...base.countdownNotice, ...(raw.countdownNotice || {}) },
+          roleModel: { ...base.roleModel, ...(raw.roleModel || {}) },
+          subjects: Array.isArray(raw.subjects) ? raw.subjects : base.subjects,
+          announcements: Array.isArray(raw.announcements) ? raw.announcements : base.announcements,
+          schedule: {
+            ...base.schedule,
+            ...(raw.schedule || {}),
+            days: Array.isArray(raw.schedule?.days) && raw.schedule.days.length === 7 ? raw.schedule.days : base.schedule.days,
+            periods: Array.isArray(raw.schedule?.periods) && raw.schedule.periods.length > 0 ? raw.schedule.periods : base.schedule.periods,
+          },
+          duty: {
+            ...base.duty,
+            ...(raw.duty || {}),
+            tasks: Array.isArray(raw.duty?.tasks) && raw.duty.tasks.length > 0 ? raw.duty.tasks : base.duty.tasks,
+            scores: raw.duty?.scores && typeof raw.duty.scores === 'object' ? { ...base.duty.scores, ...raw.duty.scores } : base.duty.scores,
+          },
+          countdown: {
+            ...base.countdown,
+            ...(raw.countdown || {}),
+            initialSeconds: Math.max(0, Number(raw.countdown?.initialSeconds ?? base.countdown.initialSeconds)),
+            remainingSeconds: Math.max(0, Number(raw.countdown?.remainingSeconds ?? base.countdown.remainingSeconds)),
+            isRunning: Boolean(raw.countdown?.isRunning),
+            syncedAt: Number(raw.countdown?.syncedAt) || Date.now(),
+            triggeredThresholds: Array.isArray(raw.countdown?.triggeredThresholds) ? raw.countdown.triggeredThresholds : [],
+          },
+          prompts: Array.isArray(raw.prompts) && raw.prompts.length > 0 ? raw.prompts : base.prompts,
+          speech: { ...base.speech, ...(raw.speech || {}) },
+          exam: { ...base.exam, ...(raw.exam || {}) },
+        };
+      }
+
+      function readLocalRoomState(roomName) {
+        try {
+          const raw = localStorage.getItem(LOCAL_ROOM_PREFIX + roomName);
+          if (!raw) return createDefaultState(roomName);
+          return normalizeState(JSON.parse(raw), roomName);
+        } catch (e) {
+          return createDefaultState(roomName);
+        }
+      }
+
+      let state = readLocalRoomState(currentRoom);
+      let leftPanelTab = 'homework'; // 'homework' | 'announcement'
+      let focusTabKey = null; // 'homework' | 'schedule' | 'duty' | null
+      let focusFontPercent = 100;
+      let settingsTab = 'general'; // 'general' | 'schedule' | 'duty'
+      let editingSubjectId = null;
+      let boardVoiceEnabled = false;
+      let lastCommandSeq = Number(state.speech?.commandSeq) || 0;
+      let lastShoutId = state.latestShout?.id || null;
+      let cloudPollTimer = null;
+      let toastTimer = null;
+
+      function applyTheme(themeId) {
+        const valid = ['midnight', 'ocean', 'forest', 'violet', 'crimson', 'slate'];
+        const chosen = valid.includes(themeId) ? themeId : 'midnight';
+        document.body.setAttribute('data-theme', chosen);
+        document.querySelectorAll('.theme-dot').forEach((dot) => {
+          const isMatch = dot.getAttribute('data-theme-id') === chosen;
+          dot.classList.toggle('ring-2', isMatch);
+          dot.classList.toggle('ring-white', isMatch);
+          dot.classList.toggle('opacity-100', isMatch);
+          dot.classList.toggle('opacity-75', !isMatch);
+        });
+      }
+
+      function showToast(msg, type = 'info') {
+        const banner = document.getElementById('toastBanner');
+        const msgEl = document.getElementById('toastMessage');
+        const iconEl = document.getElementById('toastIcon');
+        if (!banner || !msgEl || !iconEl) return;
+        msgEl.textContent = msg;
+        iconEl.textContent = type === 'warn' ? '⚠️' : type === 'success' ? '✅' : 'ℹ️';
+        banner.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => banner.classList.add('hidden'), 4200);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function formatChineseDuration(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        if (s === 0) return '零秒';
+        if (m > 0 && r > 0) return `${m}分${r}秒`;
+        if (m > 0) return `${m}分钟`;
+        return `${r}秒`;
+      }
+
+      function getLiveCountdownSeconds(nowMs = Date.now()) {
+        const cd = state.countdown;
+        const base = Math.max(0, Number(cd.remainingSeconds) || 0);
+        if (!cd.isRunning) return base;
+        const elapsed = Math.max(0, Math.floor((nowMs - (Number(cd.syncedAt) || nowMs)) / 1000));
+        return Math.max(0, base - elapsed);
+      }
+
+      function getLiveExamSeconds(nowMs = Date.now()) {
+        const ex = state.exam;
+        const base = Math.max(0, Number(ex.remainingSeconds) || 0);
+        if (!ex.isRunning) return base;
+        const elapsed = Math.max(0, Math.floor((nowMs - (Number(ex.syncedAt) || nowMs)) / 1000));
+        return Math.max(0, base - elapsed);
+      }
+
+      function getNoticeDaysLeft() {
+        const cn = state.countdownNotice || {};
+        if (cn.targetDate) {
+          const target = new Date(`${cn.targetDate}T00:00:00`);
+          if (!Number.isNaN(target.getTime())) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const diff = Math.ceil((target.getTime() - today.getTime()) / 86400000);
+            return Math.max(0, diff);
+          }
+        }
+        return Math.max(0, Number(cn.fallbackDays) || 0);
+      }
+
+      function isSpeechSupported() {
+        return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+      }
+
+      function buildAutoSpeechText() {
+        const prompt = state.prompts[state.activePromptIndex] || '';
+        const hwItems = state.subjects
+          .filter((s) => s.content && s.content.trim())
+          .map((s) => `${s.name}作业：${s.content.trim().replace(/\n+/g, '；')}`);
+        const hwText = hwItems.length > 0 ? `今日作业：${hwItems.join('。')}` : '';
+        if (state.speech.mode === 'prompt_only') return prompt;
+        return `${prompt}。${hwText}`;
+      }
+
+      function speakOnBoard(text, sourceLabel = '自动播报') {
+        const clean = (text || '').trim();
+        if (!clean || currentRole !== 'board') return;
+        if (!isSpeechSupported()) {
+          showToast('当前浏览器不支持语音合成，请使用 Chrome 或 Edge 浏览器。', 'warn');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = 'zh-CN';
+          utter.rate = Number(state.speech.rate) || 1.0;
+          utter.volume = Number(state.speech.volume) || 1.0;
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          const zh = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh'));
+          if (zh) utter.voice = zh;
+          window.speechSynthesis.speak(utter);
+
+          const now = new Date();
+          state.speech.lastSpokenAt = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} (${sourceLabel})`;
+        } catch (err) {
+          console.warn('语音播报异常：', err);
+        }
+      }
+
+      function updateSyncBadge(mode, text) {
+        const dot = document.getElementById('syncStatusDot');
+        const label = document.getElementById('syncStatusText');
+        if (!dot || !label) return;
+        label.textContent = text;
+        dot.className = 'w-2 h-2 rounded-full ' + (
+          mode === 'cloud' ? 'bg-emerald-400 animate-pulse-dot' : mode === 'error' ? 'bg-rose-400' : 'bg-sky-400'
+        );
+      }
+
+      async function pushState({ silent = false } = {}) {
+        state.updatedAt = Date.now();
+        state.updatedBy = clientId;
+        try {
+          localStorage.setItem(LOCAL_ROOM_PREFIX + currentRoom, JSON.stringify(state));
+        } catch (e) {
+          console.warn('本地保存受限：', e);
+        }
+
+        if (!cloudConfig.firebaseUrl) {
+          updateSyncBadge('local', `本地实时同步 · #${currentRoom}`);
+          return;
+        }
+
+        try {
+          const url = `${cloudConfig.firebaseUrl}/classroom_boards/${encodeURIComponent(currentRoom)}.json`;
+          const res = await fetch(url, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          updateSyncBadge('cloud', `云端已同步 · #${currentRoom}`);
+        } catch (err) {
+          updateSyncBadge('error', '云端连接异常（已存本地）');
+          if (!silent) showToast('云端写入失败，请检查 Firebase 地址或读写权限。', 'warn');
+        }
+      }
+
+      function applyIncomingState(incomingRaw) {
+        const incoming = normalizeState(incomingRaw, currentRoom);
+        if ((incoming.updatedAt || 0) <= (state.updatedAt || 0) && incoming.updatedBy === clientId) return;
+
+        state = incoming;
+        applyTheme(state.themeId);
+        syncTopHeader();
+
+        if (currentRole === 'board') {
+          const seq = Number(state.speech.commandSeq) || 0;
+          if (seq > lastCommandSeq) {
+            lastCommandSeq = seq;
+            boardVoiceEnabled = true;
+            speakOnBoard(state.speech.commandText || buildAutoSpeechText(), '手机远程触发');
+          }
+          if (state.latestShout && state.latestShout.id && state.latestShout.id !== lastShoutId) {
+            lastShoutId = state.latestShout.id;
+            if (state.latestShout.fullscreen) {
+              openShoutOverlay(state.latestShout);
+            }
+            if (state.latestShout.speak) {
+              boardVoiceEnabled = true;
+              speakOnBoard(state.latestShout.text, '班级喊话广播');
+            }
+          }
+        }
+
+        renderMainView();
+        if (focusTabKey) {
+          renderFocusModal();
+        }
+      }
+
+      async function pullCloudOnce() {
+        if (!cloudConfig.firebaseUrl) return;
+        try {
+          const url = `${cloudConfig.firebaseUrl}/classroom_boards/${encodeURIComponent(currentRoom)}.json`;
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          updateSyncBadge('cloud', `云端实时在线 · #${currentRoom}`);
+          if (data && typeof data === 'object') {
+            applyIncomingState(data);
+          }
+        } catch (err) {
+          updateSyncBadge('error', '云端轮询重连中');
+        }
+      }
+
+      function startSyncChannel() {
+        if (cloudPollTimer) clearInterval(cloudPollTimer);
+        if (cloudConfig.firebaseUrl) {
+          pullCloudOnce();
+          cloudPollTimer = setInterval(pullCloudOnce, 2000);
+        } else {
+          updateSyncBadge('local', `本地实时同步 · #${currentRoom}`);
+        }
+      }
+
+      function openShoutOverlay(shout) {
+        const overlay = document.getElementById('shoutOverlay');
+        const textEl = document.getElementById('shoutOverlayText');
+        const metaEl = document.getElementById('shoutOverlayMeta');
+        if (!overlay || !textEl || !metaEl || !shout) return;
+        textEl.textContent = shout.text;
+        metaEl.textContent = `${shout.sender || '班主任'} · ${shout.time || ''}`;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+
+      function closeShoutOverlay() {
+        const overlay = document.getElementById('shoutOverlay');
+        if (overlay) {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+        }
+      }
+
+      function syncTopHeader() {
+        const classLabel = document.getElementById('topClassNameLabel');
+        if (classLabel) classLabel.textContent = state.className;
+
+        const modeClassBtn = document.getElementById('modeClassBoardBtn');
+        const modeExamBtn = document.getElementById('modeExamBoardBtn');
+        if (modeClassBtn && modeExamBtn) {
+          modeClassBtn.className = `px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+            state.boardSubMode !== 'exam' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
+          }`;
+          modeExamBtn.className = `px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+            state.boardSubMode === 'exam' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
+          }`;
+        }
+
+        const boardRoleBtn = document.getElementById('switchToBoardBtn');
+        const remoteRoleBtn = document.getElementById('switchToRemoteBtn');
+        if (boardRoleBtn && remoteRoleBtn) {
+          boardRoleBtn.className = `px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition ${
+            currentRole === 'board' ? 'bg-white text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+          }`;
+          remoteRoleBtn.className = `px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold transition ${
+            currentRole === 'remote' ? 'bg-white text-slate-950 shadow' : 'text-slate-300 hover:text-white'
+          }`;
+        }
+      }
+
+      let prevTickRemaining = getLiveCountdownSeconds();
+      function onSecondTick() {
+        const now = new Date();
+        const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        const clockStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        const dateStr = `${now.getFullYear()}年${String(now.getMonth() + 1).padStart(2, '0')}月${String(now.getDate()).padStart(2, '0')}日 ${weekDays[now.getDay()]}`;
+
+        const headerClock = document.getElementById('headerClock');
+        const headerDate = document.getElementById('headerDate');
+        if (headerClock) headerClock.textContent = clockStr;
+        if (headerDate) headerDate.textContent = dateStr;
+
+        const liveRem = getLiveCountdownSeconds();
+        const cdEl = document.getElementById('mainCountdownDigits');
+        if (cdEl) cdEl.textContent = formatMMSS(liveRem);
+
+        const focusBadge = document.getElementById('focusNextLessonBadge');
+        if (focusBadge) focusBadge.textContent = `距离上课 ${formatMMSS(liveRem)}`;
+
+        const remoteCdEl = document.getElementById('remoteTimerPreview');
+        if (remoteCdEl) remoteCdEl.textContent = formatMMSS(liveRem);
+
+        const examMainEl = document.getElementById('examBigDisplay');
+        if (examMainEl && state.boardSubMode === 'exam') {
+          if (state.exam.mode === 'clock') {
+            examMainEl.textContent = clockStr;
+          } else {
+            const exRem = getLiveExamSeconds();
+            const h = Math.floor(exRem / 3600);
+            const m = Math.floor((exRem % 3600) / 60);
+            const s = exRem % 60;
+            examMainEl.textContent = h > 0
+              ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+              : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          }
+        }
+
+        // 大屏端定时自动语音播报
+        if (currentRole === 'board' && state.speech.autoEnabled && state.countdown.isRunning) {
+          const triggers = state.speech.countdownTriggers || [];
+          for (const th of triggers) {
+            if (!state.countdown.triggeredThresholds.includes(th) && prevTickRemaining > th && liveRem <= th) {
+              state.countdown.triggeredThresholds.push(th);
+              const prefix = th === 0 ? '课前倒计时结束，准备上课。' : `距离上课还有${formatChineseDuration(th)}。`;
+              speakOnBoard(`${prefix} ${buildAutoSpeechText()}`, `剩${th}秒自动提醒`);
+              break;
+            }
+          }
+
+          const intervalMin = Number(state.speech.intervalMinutes) || 0;
+          if (intervalMin > 0) {
+            const elapsed = Math.max(0, state.countdown.initialSeconds - liveRem);
+            const bucket = Math.floor(elapsed / (intervalMin * 60));
+            if (bucket >= 1 && state.speech.lastIntervalBucket !== bucket) {
+              state.speech.lastIntervalBucket = bucket;
+              speakOnBoard(buildAutoSpeechText(), `每${intervalMin}分钟循环`);
+            }
+          }
+        }
+
+        if (state.countdown.isRunning && liveRem === 0) {
+          state.countdown.isRunning = false;
+          state.countdown.remainingSeconds = 0;
+          state.countdown.syncedAt = Date.now();
+          if (currentRole === 'board') {
+            renderMainView();
+            pushState({ silent: true });
+          }
+        }
+
+        prevTickRemaining = liveRem;
+      }
+
+      // 添加/编辑学科作业模态框
+      function openSubjectModal(subjectId = null) {
+        editingSubjectId = subjectId;
+        const modal = document.getElementById('subjectModal');
+        const titleEl = document.getElementById('subjectModalTitle');
+        const nameInput = document.getElementById('modalSubjectName');
+        const contentInput = document.getElementById('modalSubjectContent');
+        const delBtn = document.getElementById('deleteSubjectModalBtn');
+        const presetSel = document.getElementById('modalSubjectPreset');
+        if (!modal || !titleEl || !nameInput || !contentInput || !delBtn) return;
+
+        if (presetSel) presetSel.value = '';
+
+        if (subjectId) {
+          const target = state.subjects.find((s) => s.id === subjectId);
+          titleEl.textContent = '编辑学科作业';
+          nameInput.value = target ? target.name : '';
+          contentInput.value = target ? target.content : '';
+          delBtn.classList.remove('hidden');
+        } else {
+          titleEl.textContent = '添加学科作业';
+          nameInput.value = '';
+          contentInput.value = '';
+          delBtn.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        nameInput.focus();
+      }
+
+      function closeSubjectModal() {
+        editingSubjectId = null;
+        const modal = document.getElementById('subjectModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      }
+
+      function saveSubjectFromModal() {
+        const nameInput = document.getElementById('modalSubjectName');
+        const contentInput = document.getElementById('modalSubjectContent');
+        const name = (nameInput?.value || '').trim();
+        const content = (contentInput?.value || '').trim();
+
+        if (!name) {
+          showToast('请先填写学科名称', 'warn');
+          return;
+        }
+
+        const meta = buildSubjectMeta(name);
+
+        if (editingSubjectId) {
+          const idx = state.subjects.findIndex((s) => s.id === editingSubjectId);
+          if (idx >= 0) {
+            state.subjects[idx] = {
+              ...state.subjects[idx],
+              name,
+              shortTag: meta.shortTag,
+              tagBg: meta.tagBg,
+              content,
+            };
+          }
+          showToast(`已更新「${name}」作业`, 'success');
+        } else {
+          state.subjects.push({
+            id: `subj-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            name,
+            shortTag: meta.shortTag,
+            tagBg: meta.tagBg,
+            content,
+          });
+          showToast(`已添加「${name}」作业`, 'success');
+        }
+
+        closeSubjectModal();
+        renderMainView();
+        if (focusTabKey === 'homework') renderFocusModal();
+        pushState();
+      }
+
+      function deleteSubjectFromModal() {
+        if (!editingSubjectId) return;
+        const target = state.subjects.find((s) => s.id === editingSubjectId);
+        state.subjects = state.subjects.filter((s) => s.id !== editingSubjectId);
+        closeSubjectModal();
+        renderMainView();
+        if (focusTabKey === 'homework') renderFocusModal();
+        pushState();
+        showToast(`已删除「${target ? target.name : '学科'}」作业`);
+      }
+
+      // 单板块全屏放大模态框
+      function openFocusModal(tabKey = 'homework') {
+        focusTabKey = tabKey;
+        renderFocusModal();
+        const modal = document.getElementById('focusModal');
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      }
+
+      function closeFocusModal() {
+        focusTabKey = null;
+        const modal = document.getElementById('focusModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      }
+
+      function renderFocusModal() {
+        const body = document.getElementById('focusModalBody');
+        const fontLabel = document.getElementById('focusFontLabel');
+        if (!body || !focusTabKey) return;
+        if (fontLabel) fontLabel.textContent = `${focusFontPercent}%`;
+
+        document.querySelectorAll('.focus-tab-btn').forEach((btn) => {
+          const isAct = btn.getAttribute('data-focus-tab') === focusTabKey;
+          btn.className = `focus-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold transition ${
+            isAct ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+          }`;
+        });
+
+        const scale = focusFontPercent / 100;
+        body.style.fontSize = `${(1.2 * scale).toFixed(2)}rem`;
+
+        if (focusTabKey === 'schedule') {
+          const dayIdx = state.schedule.activeDayIndex || 0;
+          body.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              ${state.schedule.periods
+                .map(
+                  (p) => `
+                <div class="glass-panel rounded-3xl p-6 space-y-2">
+                  <div class="text-sm text-slate-400 font-bold">${escapeHtml(p.name)} · ${escapeHtml(p.start)} - ${escapeHtml(p.end)}</div>
+                  <div class="text-[1.6em] font-black text-white">${escapeHtml((p.subjects && p.subjects[dayIdx]) || '未安排')}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `;
+        } else if (focusTabKey === 'duty') {
+          body.innerHTML = `
+            <div class="space-y-4">
+              ${state.duty.tasks
+                .map(
+                  (t) => `
+                <div class="glass-panel rounded-3xl px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+                  <div class="text-[1.3em] font-black text-white flex items-center gap-3">
+                    <span>${escapeHtml(t.icon || '📌')}</span>
+                    <span>${escapeHtml(t.name)}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-3">
+                    ${(t.students || [])
+                      .map(
+                        (st) => `
+                      <span class="px-4 py-2 rounded-2xl bg-white/10 border border-white/15 font-extrabold text-white">
+                        ${escapeHtml(st)}
+                      </span>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              ${state.subjects
+                .map(
+                  (s) => `
+                <div class="glass-panel rounded-3xl p-7 space-y-4">
+                  <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span class="text-[1.35em] font-black text-white">${escapeHtml(s.name)}</span>
+                    <span class="text-xs px-3 py-1 rounded-full bg-white/10 text-slate-300 font-bold">
+                      ${s.content.trim() ? s.content.trim().split('\n').length : 0} 项任务
+                    </span>
+                  </div>
+                  <div class="whitespace-pre-line leading-relaxed text-slate-100 font-semibold">${escapeHtml(s.content || '今日暂无作业')}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `;
+        }
+      }
+
+      // 班务设置中心
+      function openSettingsModal() {
+        const modal = document.getElementById('settingsModal');
+        const titleEl = document.getElementById('settingsClassTitle');
+        if (titleEl) titleEl.textContent = state.className;
+        renderSettingsModalBody();
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      }
+
+      function closeSettingsModal() {
+        const modal = document.getElementById('settingsModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      }
+
+      function renderSettingsModalBody() {
+        const body = document.getElementById('settingsModalBody');
+        if (!body) return;
+
+        document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
+          const isAct = btn.getAttribute('data-settings-tab') === settingsTab;
+          btn.className = `settings-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+            isAct ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+          }`;
+        });
+
+        if (settingsTab === 'schedule') {
+          const dIdx = state.schedule.activeDayIndex || 0;
+          body.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5">
+                ${state.schedule.days
+                  .slice(0, 5)
+                  .map(
+                    (d, idx) => `
+                  <button type="button" data-set-day="${idx}" class="set-sched-day px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    dIdx === idx ? 'bg-blue-600 text-white' : 'bg-white/10 text-slate-300'
+                  }">${escapeHtml(d)}</button>
+                `
+                  )
+                  .join('')}
+              </div>
+              <button id="addPeriodRowBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                + 增加节次
+              </button>
+            </div>
+            <div class="space-y-2">
+              ${state.schedule.periods
+                .map(
+                  (p, pIdx) => `
+                <div class="grid grid-cols-12 gap-2 items-center bg-white/5 p-2.5 rounded-xl border border-white/10 text-xs">
+                  <input type="text" data-p="${pIdx}" data-k="name" value="${escapeHtml(p.name)}" class="sched-field col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 font-bold text-white" />
+                  <input type="text" data-p="${pIdx}" data-k="start" value="${escapeHtml(p.start)}" class="sched-field col-span-2 px-2 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 text-center text-white" />
+                  <input type="text" data-p="${pIdx}" data-k="end" value="${escapeHtml(p.end)}" class="sched-field col-span-2 px-2 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 text-center text-white" />
+                  <input type="text" data-p="${pIdx}" value="${escapeHtml((p.subjects && p.subjects[dIdx]) || '')}" class="sched-subj-field col-span-5 px-3 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 font-bold text-white" placeholder="课程名称" />
+                  <button type="button" data-del-p="${pIdx}" class="del-p-btn col-span-1 text-rose-400 hover:text-rose-300 font-bold text-base">×</button>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `;
+
+          document.querySelectorAll('.set-sched-day').forEach((b) => {
+            b.addEventListener('click', () => {
+              state.schedule.activeDayIndex = Number(b.getAttribute('data-set-day')) || 0;
+              renderSettingsModalBody();
+              renderMainView();
+            });
+          });
+          document.querySelectorAll('.sched-field').forEach((inp) => {
+            inp.addEventListener('change', () => {
+              const idx = Number(inp.getAttribute('data-p'));
+              const key = inp.getAttribute('data-k');
+              if (state.schedule.periods[idx] && key) {
+                state.schedule.periods[idx][key] = inp.value.trim();
+                renderMainView();
+                pushState({ silent: true });
+              }
+            });
+          });
+          document.querySelectorAll('.sched-subj-field').forEach((inp) => {
+            inp.addEventListener('input', () => {
+              const idx = Number(inp.getAttribute('data-p'));
+              if (state.schedule.periods[idx]) {
+                state.schedule.periods[idx].subjects[dIdx] = inp.value;
+                renderMainView();
+                pushState({ silent: true });
+              }
+            });
+          });
+          document.getElementById('addPeriodRowBtn')?.addEventListener('click', () => {
+            const n = state.schedule.periods.length + 1;
+            state.schedule.periods.push({
+              name: `第${n}节`,
+              start: '15:35',
+              end: '16:15',
+              subjects: ['自习', '自习', '自习', '自习', '自习', '未安排', '未安排'],
+            });
+            renderSettingsModalBody();
+            renderMainView();
+            pushState();
+          });
+          document.querySelectorAll('.del-p-btn').forEach((b) => {
+            b.addEventListener('click', () => {
+              const idx = Number(b.getAttribute('data-del-p'));
+              if (state.schedule.periods.length > 1) {
+                state.schedule.periods.splice(idx, 1);
+                renderSettingsModalBody();
+                renderMainView();
+                pushState();
+              }
+            });
+          });
+        } else if (settingsTab === 'duty') {
+          body.innerHTML = `
+            <div class="space-y-3">
+              ${state.duty.tasks
+                .map(
+                  (t, idx) => `
+                <div class="flex flex-wrap items-center gap-2.5 bg-white/5 p-3 rounded-xl border border-white/10 text-xs">
+                  <input type="text" data-d="${idx}" value="${escapeHtml(t.name)}" class="duty-task-name w-28 px-3 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 font-bold text-white" />
+                  <input type="text" data-d="${idx}" value="${escapeHtml((t.students || []).join('、'))}" placeholder="值日生姓名（逗号或顿号分隔）" class="duty-task-students flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-slate-950/70 border border-white/15 text-white" />
+                  <button type="button" data-del-d="${idx}" class="del-duty-row px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">删除</button>
+                </div>
+              `
+                )
+                .join('')}
+              <div class="flex gap-2 pt-2">
+                <input id="newDutyNameInput" type="text" placeholder="输入新增值日分工（如：擦讲台、整理图书角）" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs text-white" />
+                <button id="addDutyRowBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white">+ 添加项目</button>
+              </div>
+            </div>
+          `;
+          document.querySelectorAll('.duty-task-name').forEach((inp) => {
+            inp.addEventListener('change', () => {
+              const i = Number(inp.getAttribute('data-d'));
+              if (state.duty.tasks[i] && inp.value.trim()) {
+                state.duty.tasks[i].name = inp.value.trim();
+                renderMainView();
+                pushState({ silent: true });
+              }
+            });
+          });
+          document.querySelectorAll('.duty-task-students').forEach((inp) => {
+            inp.addEventListener('change', () => {
+              const i = Number(inp.getAttribute('data-d'));
+              if (state.duty.tasks[i]) {
+                state.duty.tasks[i].students = inp.value.split(/[,，、\s]+/).map((s) => s.trim()).filter(Boolean);
+                renderMainView();
+                pushState({ silent: true });
+              }
+            });
+          });
+          document.getElementById('addDutyRowBtn')?.addEventListener('click', () => {
+            const inp = document.getElementById('newDutyNameInput');
+            const name = (inp?.value || '').trim();
+            if (!name) return;
+            state.duty.tasks.push({ id: `d-${Date.now()}`, name, icon: '📌', students: [] });
+            if (inp) inp.value = '';
+            renderSettingsModalBody();
+            renderMainView();
+            pushState();
+          });
+          document.querySelectorAll('.del-duty-row').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-del-d'));
+              if (state.duty.tasks.length > 1) {
+                state.duty.tasks.splice(i, 1);
+                renderSettingsModalBody();
+                renderMainView();
+                pushState();
+              }
+            });
+          });
+        } else {
+          // general：班级名称、自定义板块、倒计时公告、今日榜样、定时语音播报规则
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="bg-white/5 rounded-2xl p-4 border border-white/10 space-y-3">
+                <div class="text-sm font-extrabold text-white">班级名称与自定义板块</div>
+                <input id="setClassNameInput" type="text" value="${escapeHtml(state.className)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-sm font-bold text-white" />
+                <div class="grid grid-cols-2 gap-2 text-xs font-bold pt-1">
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/50 border border-white/10 cursor-pointer">
+                    <input type="checkbox" data-mod="schedule" class="set-mod-chk accent-blue-500" ${state.visibleModules.schedule ? 'checked' : ''} />
+                    <span>今日课表</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/50 border border-white/10 cursor-pointer">
+                    <input type="checkbox" data-mod="homework" class="set-mod-chk accent-blue-500" ${state.visibleModules.homework ? 'checked' : ''} />
+                    <span>今日作业</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/50 border border-white/10 cursor-pointer">
+                    <input type="checkbox" data-mod="duty" class="set-mod-chk accent-blue-500" ${state.visibleModules.duty ? 'checked' : ''} />
+                    <span>今日值日</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/50 border border-white/10 cursor-pointer">
+                    <input type="checkbox" data-mod="countdownNotice" class="set-mod-chk accent-blue-500" ${state.visibleModules.countdownNotice ? 'checked' : ''} />
+                    <span>倒计时日公告</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/50 border border-white/10 cursor-pointer col-span-2">
+                    <input type="checkbox" data-mod="roleModel" class="set-mod-chk accent-blue-500" ${state.visibleModules.roleModel ? 'checked' : ''} />
+                    <span>今日榜样学生与宠物形象</span>
+                  </label>
+                </div>
+
+                <div class="pt-2 border-t border-white/10 space-y-2">
+                  <div class="text-xs font-extrabold text-sky-300">大屏定时自动语音播报设置</div>
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <label class="flex items-center gap-2 cursor-pointer font-bold">
+                      <input id="setAutoSpeechChk" type="checkbox" class="accent-blue-500 w-4 h-4" ${state.speech.autoEnabled ? 'checked' : ''} />
+                      <span>启用定时自动播报</span>
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-slate-400">间隔(分):</span>
+                      <input id="setSpeechIntervalInput" type="number" min="0" max="60" step="0.5" value="${state.speech.intervalMinutes ?? 2}" class="w-16 px-2 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-center font-bold text-white" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white/5 rounded-2xl p-4 border border-white/10 space-y-3">
+                <div class="text-sm font-extrabold text-white">倒计时日公告 & 今日榜样</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="setNoticeTitleInput" type="text" value="${escapeHtml(state.countdownNotice.title)}" placeholder="公告主题：如期中考试" class="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs font-bold text-white" />
+                  <input id="setNoticeDaysInput" type="number" min="0" max="365" value="${state.countdownNotice.fallbackDays ?? 4}" placeholder="剩余天数" class="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs font-bold text-white" />
+                </div>
+                <input id="setNoticeDateInput" type="date" value="${escapeHtml(state.countdownNotice.targetDate || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs text-white" />
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <input id="setRoleStudentInput" type="text" value="${escapeHtml(state.roleModel.studentName)}" placeholder="榜样学生姓名" class="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs font-bold text-white" />
+                  <select id="setRolePetSelect" class="px-3 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-xs font-bold text-white">
+                    <option value="🐧" ${state.roleModel.petEmoji === '🐧' ? 'selected' : ''}>🐧 企鹅伙伴</option>
+                    <option value="🐥" ${state.roleModel.petEmoji === '🐥' ? 'selected' : ''}>🐥 萌宠小鸡</option>
+                    <option value="🐰" ${state.roleModel.petEmoji === '🐰' ? 'selected' : ''}>🐰 安哥拉兔</option>
+                    <option value="🐉" ${state.roleModel.petEmoji === '🐉' ? 'selected' : ''}>🐉 招财麒麟</option>
+                  </select>
+                </div>
+
+                <button id="saveGeneralModalBtn" type="button" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-500 text-white">
+                  保存并立即更新大屏
+                </button>
+              </div>
+            </div>
+          `;
+
+          document.querySelectorAll('.set-mod-chk').forEach((chk) => {
+            chk.addEventListener('change', () => {
+              const mod = chk.getAttribute('data-mod');
+              if (mod) {
+                state.visibleModules[mod] = chk.checked;
+                renderMainView();
+                pushState();
+              }
+            });
+          });
+
+          document.getElementById('saveGeneralModalBtn')?.addEventListener('click', () => {
+            state.className = (document.getElementById('setClassNameInput')?.value || '').trim() || '三年级5班';
+            state.countdownNotice.title = (document.getElementById('setNoticeTitleInput')?.value || '').trim();
+            state.countdownNotice.fallbackDays = Math.max(0, Number(document.getElementById('setNoticeDaysInput')?.value) || 0);
+            state.countdownNotice.targetDate = document.getElementById('setNoticeDateInput')?.value || '';
+            state.roleModel.studentName = (document.getElementById('setRoleStudentInput')?.value || '').trim() || '朱明哲';
+            const petSel = document.getElementById('setRolePetSelect');
+            if (petSel) {
+              state.roleModel.petEmoji = petSel.value;
+              state.roleModel.petName = petSel.options[petSel.selectedIndex]?.text.slice(2).trim() || '企鹅伙伴';
+            }
+            const autoChk = document.getElementById('setAutoSpeechChk');
+            const intInp = document.getElementById('setSpeechIntervalInput');
+            if (autoChk) state.speech.autoEnabled = autoChk.checked;
+            if (intInp) {
+              state.speech.intervalMinutes = Math.max(0, Math.min(60, Number(intInp.value) || 0));
+              state.speech.lastIntervalBucket = null;
+            }
+            syncTopHeader();
+            renderMainView();
+            pushState();
+            showToast('班务设置已保存并同步', 'success');
+          });
+        }
+
+        document.querySelectorAll('.settings-tab-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            settingsTab = b.getAttribute('data-settings-tab') || 'general';
+            renderSettingsModalBody();
+          });
+        });
+      }
+
+      // 渲染“监考大屏”模式
+      function renderExamBoard(container) {
+        const ex = state.exam;
+        const now = new Date();
+        const clockStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        const exRem = getLiveExamSeconds();
+        const h = Math.floor(exRem / 3600);
+        const m = Math.floor((exRem % 3600) / 60);
+        const s = exRem % 60;
+        const timerStr = h > 0
+          ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+          : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+        container.innerHTML = `
+          <div class="glass-panel rounded-3xl p-6 sm:p-10 shadow-board min-h-[78vh] flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-slate-200">
+                  🏫 ${escapeHtml(ex.schoolName)}
+                </span>
+                <span class="px-4 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-xs sm:text-sm font-bold text-blue-200">
+                  🎓 ${escapeHtml(state.className)}
+                </span>
+              </div>
+
+              <div class="inline-flex rounded-full bg-white/10 p-1 border border-white/15">
+                <button id="examClockModeBtn" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+                  ex.mode === 'clock' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+                }">时钟模式</button>
+                <button id="examCountdownModeBtn" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+                  ex.mode === 'countdown' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+                }">倒计时模式</button>
+              </div>
+            </div>
+
+            <div class="text-center my-8 space-y-5">
+              <div id="examBigDisplay" class="text-7xl sm:text-9xl lg:text-[9.5rem] font-black tracking-tight tabular-nums-lining text-white leading-none">
+                ${ex.mode === 'clock' ? clockStr : timerStr}
+              </div>
+              <div class="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-amber-400 tracking-wider">
+                ${escapeHtml(ex.ruleText)}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-white/10">
+              <div class="glass-subpanel rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold mb-1">考试科目</div>
+                <input id="examSubjectField" type="text" value="${escapeHtml(ex.subject)}" class="w-full bg-transparent text-xl font-black text-white outline-none border-b border-white/15 focus:border-blue-400 pb-1" />
+              </div>
+
+              <div class="glass-subpanel rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold mb-1">考试时长（分钟）</div>
+                <div class="flex items-center gap-2">
+                  <input id="examDurationField" type="number" min="1" max="360" value="${ex.durationMinutes}" class="w-20 px-2.5 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-base font-black text-white" />
+                  <button id="examStartBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-500 text-white">
+                    ${ex.isRunning ? '暂停考试' : '开始考试'}
+                  </button>
+                  <button id="examResetBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-200">
+                    重置
+                  </button>
+                </div>
+              </div>
+
+              <div class="glass-subpanel rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold mb-1">试卷页数 / 张数</div>
+                <div class="flex items-center gap-2 text-base font-extrabold text-white">
+                  <input id="examPagesField" type="number" min="1" max="100" value="${ex.paperPages}" class="w-16 px-2 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-center" />
+                  <span>页</span>
+                  <input id="examSheetsField" type="number" min="1" max="100" value="${ex.paperSheets}" class="w-16 px-2 py-1 rounded-lg bg-slate-950/70 border border-white/15 text-center" />
+                  <span>张</span>
+                </div>
+              </div>
+
+              <div class="glass-subpanel rounded-2xl p-4">
+                <div class="text-xs text-slate-400 font-semibold mb-1">监考人</div>
+                <input id="examInvigilatorField" type="text" value="${escapeHtml(ex.invigilator)}" class="w-full bg-transparent text-xl font-black text-white outline-none border-b border-white/15 focus:border-blue-400 pb-1" />
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('examClockModeBtn')?.addEventListener('click', () => {
+          state.exam.mode = 'clock';
+          renderMainView();
+          pushState({ silent: true });
+        });
+        document.getElementById('examCountdownModeBtn')?.addEventListener('click', () => {
+          state.exam.mode = 'countdown';
+          renderMainView();
+          pushState({ silent: true });
+        });
+        document.getElementById('examSubjectField')?.addEventListener('change', (e) => {
+          state.exam.subject = e.target.value.trim() || '语文';
+          pushState({ silent: true });
+        });
+        document.getElementById('examInvigilatorField')?.addEventListener('change', (e) => {
+          state.exam.invigilator = e.target.value.trim() || '监考教师';
+          pushState({ silent: true });
+        });
+        document.getElementById('examPagesField')?.addEventListener('change', (e) => {
+          state.exam.paperPages = Math.max(1, Number(e.target.value) || 1);
+          pushState({ silent: true });
+        });
+        document.getElementById('examSheetsField')?.addEventListener('change', (e) => {
+          state.exam.paperSheets = Math.max(1, Number(e.target.value) || 1);
+          pushState({ silent: true });
+        });
+        document.getElementById('examStartBtn')?.addEventListener('click', () => {
+          const mins = Math.max(1, Number(document.getElementById('examDurationField')?.value) || state.exam.durationMinutes || 120);
+          if (state.exam.isRunning) {
+            state.exam.remainingSeconds = getLiveExamSeconds();
+            state.exam.isRunning = false;
+            state.exam.syncedAt = Date.now();
+          } else {
+            if (state.exam.remainingSeconds <= 0 || state.exam.durationMinutes !== mins) {
+              state.exam.durationMinutes = mins;
+              state.exam.remainingSeconds = mins * 60;
+            }
+            state.exam.isRunning = true;
+            state.exam.syncedAt = Date.now();
+          }
+          renderMainView();
+          pushState();
+        });
+        document.getElementById('examResetBtn')?.addEventListener('click', () => {
+          const mins = Math.max(1, Number(document.getElementById('examDurationField')?.value) || state.exam.durationMinutes || 120);
+          state.exam.durationMinutes = mins;
+          state.exam.remainingSeconds = mins * 60;
+          state.exam.isRunning = false;
+          state.exam.syncedAt = Date.now();
+          renderMainView();
+          pushState();
+        });
+      }
+
+      // 渲染“班务大屏”主视图
+      function renderClassBoard(container) {
+        if (state.boardSubMode === 'exam') {
+          renderExamBoard(container);
+          return;
+        }
+
+        const liveRem = getLiveCountdownSeconds();
+        const noticeDays = getNoticeDaysLeft();
+        const dayIdx = state.schedule.activeDayIndex || 0;
+        const activePrompt = state.prompts[state.activePromptIndex] || '准备好下节课所需物品哦';
+        const totalDutyCount = state.duty.tasks.reduce((sum, t) => sum + (t.students?.length || 0), 0);
+
+        container.innerHTML = `
+          <div class="space-y-4">
+            <!-- 板块一：顶部横排“今日课表” -->
+            ${
+              state.visibleModules.schedule
+                ? `
+            <section class="glass-panel rounded-3xl p-4 sm:p-5 shadow-board">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-3">
+                  <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">今日课表</h2>
+                  <div class="inline-flex rounded-xl bg-white/5 p-0.5 border border-white/10">
+                    ${state.schedule.days
+                      .slice(0, 5)
+                      .map(
+                        (d, idx) => `
+                      <button type="button" data-day="${idx}" class="board-day-btn px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                        dayIdx === idx ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+                      }">${escapeHtml(d)}</button>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/5 text-slate-300 border border-white/10">
+                    ${state.speech.autoEnabled ? `定时播报：每${state.speech.intervalMinutes || 2}分` : '定时播报：已关'}
+                  </span>
+                  <button id="boardVoiceActivateBtn" type="button" class="px-3 py-1 rounded-full text-xs font-bold border transition ${
+                    boardVoiceEnabled
+                      ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
+                      : 'bg-amber-500/20 border-amber-400/30 text-amber-200 hover:bg-amber-500/30'
+                  }">
+                    ${boardVoiceEnabled ? '🔊 语音已激活' : '🔔 点此激活大屏语音'}
+                  </button>
+                  <button type="button" data-zoom="schedule" class="zoom-card-btn w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold" title="单独放大今日课表">
+                    ⤢
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+                ${state.schedule.periods
+                  .map((p, idx) => {
+                    const subj = (p.subjects && p.subjects[dayIdx]) || '未安排';
+                    const isCur = idx === (state.schedule.currentPeriodIndex ?? 5);
+                    return `
+                    <div data-period-idx="${idx}" class="period-tile cursor-pointer rounded-2xl p-3 transition border ${
+                      isCur
+                        ? 'bg-gradient-to-br from-blue-500 to-blue-600 border-blue-300/50 text-white shadow-lg'
+                        : 'glass-subpanel text-slate-100 hover:bg-white/10'
+                    }">
+                      <div class="flex items-center justify-between text-[11px] font-bold ${isCur ? 'text-blue-100' : 'text-slate-400'}">
+                        <span>${escapeHtml(p.name)}</span>
+                        ${isCur ? '<span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px]">即将上课</span>' : ''}
+                      </div>
+                      <div class="text-lg sm:text-xl font-black mt-1 truncate">${escapeHtml(subj)}</div>
+                      <div class="text-[11px] mt-1 tabular-nums-lining ${isCur ? 'text-blue-100' : 'text-slate-400'}">
+                        ${escapeHtml(p.start)} - ${escapeHtml(p.end)}
+                      </div>
+                    </div>
+                  `;
+                  })
+                  .join('')}
+              </div>
+            </section>
+            `
+                : ''
+            }
+
+            <!-- 板块二：中部左右分栏 -->
+            <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+              ${
+                state.visibleModules.homework
+                  ? `
+              <div class="xl:col-span-6 glass-panel rounded-3xl p-5 sm:p-6 shadow-board flex flex-col justify-between">
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-4 border-b border-white/10">
+                    <div class="inline-flex rounded-full bg-white/10 p-1 border border-white/10">
+                      <button id="leftTabHomeworkBtn" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+                        leftPanelTab === 'homework' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
+                      }">
+                        今日作业
+                      </button>
+                      <button id="leftTabShoutBtn" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold transition ${
+                        leftPanelTab === 'announcement' ? 'bg-blue-600 text-white shadow' : 'text-slate-300 hover:text-white'
+                      }">
+                        班级喊话 (${state.announcements.length})
+                      </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <button id="boardSpeakHwBtn" type="button" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10" title="语音朗读今日作业与暖场提示">
+                        🔊 朗读
+                      </button>
+                      <button type="button" data-zoom="homework" class="zoom-card-btn w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold" title="单独放大今日作业">
+                        ⤢
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="leftPanelContent" class="space-y-3.5 max-h-[340px] overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="pt-4 mt-4 border-t border-white/10 flex items-center justify-between">
+                  <span class="text-xs text-slate-400">支持各科老师随时增删修改，手机端同步更新</span>
+                  <button id="openAddSubjectBtn" type="button" class="px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold bg-white/15 hover:bg-blue-600 text-white border border-white/15 transition">
+                    + 学科作业
+                  </button>
+                </div>
+              </div>
+              `
+                  : ''
+              }
+
+              <div class="${state.visibleModules.homework ? 'xl:col-span-6' : 'xl:col-span-12'} glass-panel rounded-3xl p-5 sm:p-6 shadow-board flex flex-col justify-between relative overflow-hidden">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-emerald-300">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse-dot"></span>
+                    <span>课前准备</span>
+                  </div>
+
+                  ${
+                    state.visibleModules.countdownNotice && state.countdownNotice.title
+                      ? `
+                  <div class="px-4 py-2 rounded-2xl bg-slate-950/60 border border-blue-400/30 flex items-center gap-2.5 shadow">
+                    <div class="text-xs font-bold text-slate-300">
+                      距离 <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-extrabold mx-0.5">${escapeHtml(state.countdownNotice.title)}</span>
+                    </div>
+                    <div class="text-xs font-bold text-slate-300">
+                      还有 <span class="text-2xl font-black text-amber-400 tabular-nums-lining mx-0.5">${noticeDays}</span> 天
+                    </div>
+                  </div>
+                  `
+                      : ''
+                  }
+                </div>
+
+                <div class="my-4 flex flex-col sm:flex-row items-center justify-between gap-5">
+                  ${
+                    state.visibleModules.roleModel
+                      ? `
+                  <div class="shrink-0 w-36 sm:w-40 rounded-3xl bg-gradient-to-b from-amber-400/20 to-slate-950/60 border border-amber-300/35 p-3.5 text-center shadow-lg">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black mb-1.5">
+                      ⭐ ${escapeHtml(state.roleModel.badgeText || '今日榜样')}
+                    </span>
+                    <div class="text-5xl sm:text-6xl my-1.5 animate-pet select-none">${escapeHtml(state.roleModel.petEmoji || '🐧')}</div>
+                    <div class="text-base font-black text-white truncate">${escapeHtml(state.roleModel.studentName)}</div>
+                    <div class="text-[11px] font-bold text-amber-300 mt-0.5">
+                      ${escapeHtml(state.roleModel.petName)} · 积分 ${Number(state.roleModel.score) || 0}
+                    </div>
+                  </div>
+                  `
+                      : ''
+                  }
+
+                  <div class="flex-1 text-center">
+                    <div class="text-xl sm:text-3xl font-extrabold text-white tracking-wide mb-1">
+                      距离上课还有
+                    </div>
+                    <div
+                      id="mainCountdownDigits"
+                      class="text-7xl sm:text-8xl lg:text-[6.8rem] font-black tracking-tight tabular-nums-lining text-amber-400 leading-none drop-shadow"
+                    >
+                      ${formatMMSS(liveRem)}
+                    </div>
+                    <div class="text-base sm:text-xl font-bold text-slate-200 mt-3">
+                      ${escapeHtml(activePrompt)}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="boardToggleTimerBtn" type="button" class="px-3 py-1.5 rounded-xl font-extrabold bg-blue-600 hover:bg-blue-500 text-white">
+                      ${state.countdown.isRunning ? '❚❚ 暂停' : '▶ 开始'}
+                    </button>
+                    <button id="boardResetTimerBtn" type="button" class="px-3 py-1.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-slate-200">
+                      ↺ 重置
+                    </button>
+                    <button type="button" data-preset-sec="300" class="board-preset-btn px-2.5 py-1.5 rounded-xl font-bold bg-white/5 hover:bg-white/15 text-slate-300">5分</button>
+                    <button type="button" data-preset-sec="414" class="board-preset-btn px-2.5 py-1.5 rounded-xl font-bold bg-white/5 hover:bg-white/15 text-slate-300">7分</button>
+                    <button type="button" data-preset-sec="600" class="board-preset-btn px-2.5 py-1.5 rounded-xl font-bold bg-white/5 hover:bg-white/15 text-slate-300">10分</button>
+                  </div>
+
+                  <button id="boardNextPromptBtn" type="button" class="px-3 py-1.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-amber-200">
+                    切换暖场提示 →
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 板块三：底部横排“今日值日表” -->
+            ${
+              state.visibleModules.duty
+                ? `
+            <section class="glass-panel rounded-3xl p-4 sm:p-5 shadow-board">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                <div class="lg:col-span-2 flex lg:flex-col items-center lg:items-start justify-between gap-2 pr-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-black">今日值日</span>
+                    <button type="button" data-zoom="duty" class="zoom-card-btn w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xs font-bold" title="单独放大值日表">
+                      ⤢
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-300 font-bold">${totalDutyCount} 人</span>
+                    <button id="rewardAllDutyBtn" type="button" class="px-3 py-1 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow">
+                      全员加分
+                    </button>
+                  </div>
+                </div>
+
+                <div class="lg:col-span-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  ${state.duty.tasks
+                    .map(
+                      (task) => `
+                    <div class="glass-subpanel rounded-2xl p-3">
+                      <div class="text-xs font-bold text-slate-300 mb-2 flex items-center justify-between">
+                        <span>${escapeHtml(task.icon || '📌')} ${escapeHtml(task.name)}</span>
+                        <span class="text-[10px] text-slate-400">${(task.students || []).length}人</span>
+                      </div>
+                      <div class="space-y-1.5">
+                        ${(task.students || [])
+                          .map((st) => {
+                            const sc = Number(state.duty.scores?.[st]) || 0;
+                            return `
+                            <div class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-white/10 text-xs">
+                              <span class="font-extrabold text-white truncate">${escapeHtml(st)}</span>
+                              <div class="flex items-center gap-1 shrink-0">
+                                <span class="text-[11px] font-black text-amber-300 tabular-nums-lining">+${sc}</span>
+                                <button type="button" data-st="${escapeHtml(st)}" class="duty-plus-btn w-5 h-5 rounded-md bg-emerald-500/30 hover:bg-emerald-500 text-emerald-200 hover:text-white font-black leading-none" title="给${escapeHtml(st)}加1分">+</button>
+                              </div>
+                            </div>
+                          `;
+                          })
+                          .join('')}
+                      </div>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </section>
+            `
+                : ''
+            }
+          </div>
+        `;
+
+        const leftContent = document.getElementById('leftPanelContent');
+        if (leftContent) {
+          if (leftPanelTab === 'announcement') {
+            if (state.announcements.length === 0) {
+              leftContent.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">暂无班级喊话消息</div>`;
+            } else {
+              leftContent.innerHTML = state.announcements
+                .map(
+                  (a) => `
+                <div class="glass-subpanel rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2 text-xs font-bold text-blue-300 mb-1">
+                      <span>📢 ${escapeHtml(a.sender || '老师')}</span>
+                      <span class="text-slate-400 font-normal">${escapeHtml(a.time || '')}</span>
+                    </div>
+                    <div class="text-lg sm:text-xl font-extrabold text-white">${escapeHtml(a.text)}</div>
+                  </div>
+                </div>
+              `
+                )
+                .join('');
+            }
+          } else {
+            if (state.subjects.length === 0) {
+              leftContent.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">暂无学科作业，点击右下角“+ 学科作业”添加</div>`;
+            } else {
+              leftContent.innerHTML = state.subjects
+                .map(
+                  (subj) => `
+                <div class="glass-subpanel rounded-2xl p-4 sm:p-5">
+                  <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-6 h-6 rounded-lg ${escapeHtml(subj.tagBg || 'bg-blue-500')} text-white text-xs font-black flex items-center justify-center">
+                        ${escapeHtml(subj.shortTag || subj.name.slice(0, 1))}
+                      </span>
+                      <span class="text-base sm:text-lg font-extrabold text-white">${escapeHtml(subj.name)}</span>
+                    </div>
+                    <button type="button" data-edit-subj="${escapeHtml(subj.id)}" class="edit-subj-btn px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">
+                      编辑
+                    </button>
+                  </div>
+                  <div class="text-base sm:text-lg font-semibold text-slate-100 leading-relaxed whitespace-pre-line">${escapeHtml(subj.content || '今日暂无作业')}</div>
+                </div>
+              `
+                )
+                .join('');
+            }
+          }
+        }
+
+        document.getElementById('boardVoiceActivateBtn')?.addEventListener('click', () => {
+          boardVoiceEnabled = true;
+          speakOnBoard('大屏语音播报已激活。', '激活确认');
+          renderMainView();
+        });
+
+        document.getElementById('boardSpeakHwBtn')?.addEventListener('click', () => {
+          boardVoiceEnabled = true;
+          speakOnBoard(buildAutoSpeechText(), '朗读今日作业');
+        });
+
+        document.querySelectorAll('.board-day-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.schedule.activeDayIndex = Number(btn.getAttribute('data-day')) || 0;
+            renderMainView();
+            pushState({ silent: true });
+          });
+        });
+
+        document.querySelectorAll('.period-tile').forEach((tile) => {
+          tile.addEventListener('click', () => {
+            state.schedule.currentPeriodIndex = Number(tile.getAttribute('data-period-idx')) || 0;
+            renderMainView();
+            pushState({ silent: true });
+          });
+        });
+
+        document.getElementById('leftTabHomeworkBtn')?.addEventListener('click', () => {
+          leftPanelTab = 'homework';
+          renderMainView();
+        });
+        document.getElementById('leftTabShoutBtn')?.addEventListener('click', () => {
+          leftPanelTab = 'announcement';
+          renderMainView();
+        });
+
+        document.getElementById('openAddSubjectBtn')?.addEventListener('click', () => openSubjectModal(null));
+        document.querySelectorAll('.edit-subj-btn').forEach((btn) => {
+          btn.addEventListener('click', () => openSubjectModal(btn.getAttribute('data-edit-subj')));
+        });
+
+        document.querySelectorAll('.zoom-card-btn').forEach((btn) => {
+          btn.addEventListener('click', () => openFocusModal(btn.getAttribute('data-zoom') || 'homework'));
+        });
+
+        document.getElementById('boardToggleTimerBtn')?.addEventListener('click', () => {
+          const cur = getLiveCountdownSeconds();
+          if (state.countdown.isRunning) {
+            state.countdown.remainingSeconds = cur;
+            state.countdown.isRunning = false;
+            state.countdown.syncedAt = Date.now();
+          } else {
+            state.countdown.remainingSeconds = cur > 0 ? cur : state.countdown.initialSeconds || 414;
+            state.countdown.isRunning = true;
+            state.countdown.syncedAt = Date.now();
+          }
+          renderMainView();
+          pushState();
+        });
+
+        document.getElementById('boardResetTimerBtn')?.addEventListener('click', () => {
+          state.countdown.remainingSeconds = state.countdown.initialSeconds || 414;
+          state.countdown.isRunning = false;
+          state.countdown.syncedAt = Date.now();
+          state.countdown.triggeredThresholds = [];
+          renderMainView();
+          pushState();
+        });
+
+        document.querySelectorAll('.board-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sec = Number(btn.getAttribute('data-preset-sec')) || 300;
+            state.countdown.initialSeconds = sec;
+            state.countdown.remainingSeconds = sec;
+            state.countdown.isRunning = true;
+            state.countdown.syncedAt = Date.now();
+            state.countdown.triggeredThresholds = [];
+            renderMainView();
+            pushState();
+          });
+        });
+
+        document.getElementById('boardNextPromptBtn')?.addEventListener('click', () => {
+          state.activePromptIndex = (state.activePromptIndex + 1) % state.prompts.length;
+          renderMainView();
+          pushState({ silent: true });
+        });
+
+        document.querySelectorAll('.duty-plus-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const st = btn.getAttribute('data-st');
+            if (!st) return;
+            state.duty.scores[st] = (Number(state.duty.scores[st]) || 0) + 1;
+            renderMainView();
+            pushState({ silent: true });
+            showToast(`已为值日生「${st}」加 1 分`, 'success');
+          });
+        });
+
+        document.getElementById('rewardAllDutyBtn')?.addEventListener('click', () => {
+          const allStudents = new Set();
+          state.duty.tasks.forEach((t) => (t.students || []).forEach((s) => allStudents.add(s)));
+          allStudents.forEach((st) => {
+            state.duty.scores[st] = (Number(state.duty.scores[st]) || 0) + 1;
+          });
+          renderMainView();
+          pushState();
+          showToast(`已为今日全部 ${allStudents.size} 名值日生各加 1 分！`, 'success');
+        });
+      }
+
+      // 渲染“教师手机遥控端”视图
+      function renderRemoteView(container) {
+        const liveRem = getLiveCountdownSeconds();
+        const activePrompt = state.prompts[state.activePromptIndex] || '';
+        container.innerHTML = `
+          <div class="max-w-2xl mx-auto space-y-4 pb-8">
+            <div class="glass-panel rounded-3xl p-5 flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold">● 教室大屏联动中</span>
+                  <span class="text-xs text-slate-400">房间 #${escapeHtml(currentRoom)}</span>
+                </div>
+                <div class="text-lg font-black text-white mt-1">${escapeHtml(state.className)} · 手机遥控台</div>
+              </div>
+              <button id="remoteOpenSettingsBtn" type="button" class="px-3.5 py-2 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15">
+                ⚙️ 班务设置
+              </button>
+            </div>
+
+            <!-- 发送班级喊话（支持全屏大字 + 语音播报） -->
+            <div class="glass-panel rounded-3xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-extrabold text-white">📢 发送班级喊话</h2>
+                <div class="flex items-center gap-3 text-xs font-bold text-slate-200">
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="shoutFullscreenChk" type="checkbox" checked class="accent-blue-500" />
+                    <span>全屏大字</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="shoutSpeakChk" type="checkbox" checked class="accent-blue-500" />
+                    <span>语音播报</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex gap-2">
+                <input
+                  id="remoteShoutInput"
+                  type="text"
+                  placeholder="输入通知内容，例如：请2号来办公室一趟"
+                  class="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-950/70 border border-white/15 text-sm text-white outline-none focus:border-blue-400"
+                />
+                <button id="remoteSendShoutBtn" type="button" class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-blue-600 hover:bg-blue-500 text-white shrink-0">
+                  发送喊话
+                </button>
+              </div>
+            </div>
+
+            <!-- 课前倒计时、暖场提示与定时自动播报遥控 -->
+            <div class="glass-panel rounded-3xl p-5 space-y-3.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-extrabold text-white">⏱️ 课前倒计时与语音</h2>
+                <span id="remoteTimerPreview" class="text-2xl font-black text-amber-400 tabular-nums-lining">${formatMMSS(liveRem)}</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" data-r-sec="180" class="remote-preset-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">3 分钟</button>
+                <button type="button" data-r-sec="300" class="remote-preset-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">5 分钟</button>
+                <button type="button" data-r-sec="414" class="remote-preset-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">7 分钟</button>
+                <button type="button" data-r-sec="600" class="remote-preset-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">10 分钟</button>
+              </div>
+
+              <div class="glass-subpanel rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div class="text-xs text-slate-200 truncate">
+                  <span class="text-amber-300 font-bold">暖场提示：</span>${escapeHtml(activePrompt)}
+                </div>
+                <button id="remoteCyclePromptBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-200 shrink-0">
+                  换一条
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                  <input id="remoteAutoSpeechChk" type="checkbox" ${state.speech.autoEnabled ? 'checked' : ''} class="accent-blue-500 w-4 h-4" />
+                  <span>开启定时自动语音播报</span>
+                </label>
+                <button id="remoteTriggerSpeakNowBtn" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950">
+                  🔊 让大屏立即朗读作业
+                </button>
+              </div>
+            </div>
+
+            <!-- 布置与编辑今日各科作业 -->
+            <div class="glass-panel rounded-3xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-extrabold text-white">📝 今日作业（手机实时推送）</h2>
+                <button id="remoteAddSubjBtn" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-blue-600 hover:bg-blue-500 text-white">
+                  + 布置作业
+                </button>
+              </div>
+
+              <div class="space-y-2.5">
+                ${state.subjects
+                  .map(
+                    (s) => `
+                  <div class="glass-subpanel rounded-2xl p-4 flex items-start justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-black text-blue-300 mb-1">${escapeHtml(s.name)}</div>
+                      <div class="text-sm text-slate-100 whitespace-pre-line">${escapeHtml(s.content || '暂无作业')}</div>
+                    </div>
+                    <button type="button" data-r-edit="${escapeHtml(s.id)}" class="remote-edit-subj px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white shrink-0">
+                      编辑
+                    </button>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <!-- 今日榜样切换 -->
+            <div class="glass-panel rounded-3xl p-5 space-y-2.5">
+              <h2 class="text-base font-extrabold text-white">⭐ 设置今日榜样</h2>
+              <div class="flex gap-2">
+                <input id="remoteModelInput" type="text" value="${escapeHtml(state.roleModel.studentName)}" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-white/15 text-sm font-bold text-white" />
+                <button id="remoteSaveModelBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950">
+                  推送到大屏
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('remoteOpenSettingsBtn')?.addEventListener('click', openSettingsModal);
+
+        document.getElementById('remoteSendShoutBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('remoteShoutInput');
+          const text = (inp?.value || '').trim();
+          if (!text) {
+            showToast('请先输入喊话内容', 'warn');
+            return;
+          }
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const isFs = Boolean(document.getElementById('shoutFullscreenChk')?.checked);
+          const isSpk = Boolean(document.getElementById('shoutSpeakChk')?.checked);
+
+          const shoutObj = {
+            id: `shout-${Date.now()}`,
+            sender: '老师遥控',
+            time: timeStr,
+            text,
+            fullscreen: isFs,
+            speak: isSpk,
+          };
+          state.announcements.unshift(shoutObj);
+          if (state.announcements.length > 20) state.announcements.pop();
+          state.latestShout = shoutObj;
+          if (inp) inp.value = '';
+          renderMainView();
+          pushState();
+          showToast('班级喊话已发送到教室大屏！', 'success');
+        });
+
+        document.querySelectorAll('.remote-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sec = Number(btn.getAttribute('data-r-sec')) || 300;
+            state.countdown.initialSeconds = sec;
+            state.countdown.remainingSeconds = sec;
+            state.countdown.isRunning = true;
+            state.countdown.syncedAt = Date.now();
+            state.countdown.triggeredThresholds = [];
+            renderMainView();
+            pushState();
+            showToast(`已将大屏倒计时设为 ${Math.round(sec / 60)} 分钟`, 'success');
+          });
+        });
+
+        document.getElementById('remoteCyclePromptBtn')?.addEventListener('click', () => {
+          state.activePromptIndex = (state.activePromptIndex + 1) % state.prompts.length;
+          renderMainView();
+          pushState({ silent: true });
+        });
+
+        document.getElementById('remoteAutoSpeechChk')?.addEventListener('change', (e) => {
+          state.speech.autoEnabled = e.target.checked;
+          pushState();
+          showToast(state.speech.autoEnabled ? '已开启大屏定时自动语音播报' : '已关闭定时自动播报');
+        });
+
+        document.getElementById('remoteTriggerSpeakNowBtn')?.addEventListener('click', () => {
+          state.speech.commandSeq = (Number(state.speech.commandSeq) || 0) + 1;
+          state.speech.commandText = buildAutoSpeechText();
+          pushState();
+          showToast('已发送朗读指令到教室大屏', 'success');
+        });
+
+        document.getElementById('remoteAddSubjBtn')?.addEventListener('click', () => openSubjectModal(null));
+        document.querySelectorAll('.remote-edit-subj').forEach((btn) => {
+          btn.addEventListener('click', () => openSubjectModal(btn.getAttribute('data-r-edit')));
+        });
+
+        document.getElementById('remoteSaveModelBtn')?.addEventListener('click', () => {
+          const name = (document.getElementById('remoteModelInput')?.value || '').trim();
+          if (!name) return;
+          state.roleModel.studentName = name;
+          state.roleModel.score = (Number(state.roleModel.score) || 0) + 1;
+          renderMainView();
+          pushState();
+          showToast(`已将大屏今日榜样更新为「${name}」`, 'success');
+        });
+      }
+
+      function renderMainView() {
+        const mainEl = document.getElementById('appMain');
+        if (!mainEl) return;
+        if (currentRole === 'remote') {
+          renderRemoteView(mainEl);
+        } else {
+          renderClassBoard(mainEl);
+        }
+      }
+
+      function switchRole(newRole) {
+        currentRole = newRole === 'remote' ? 'remote' : 'board';
+        // 在预览沙盒(about:srcdoc)或本地 file:// 环境中安全更新 URL 参数，避免 SecurityError
+        try {
+          if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+            const u = new URL(window.location.href);
+            u.searchParams.set('role', currentRole);
+            u.searchParams.set('room', currentRoom);
+            window.history.replaceState({}, '', u.toString());
+          }
+        } catch (err) {
+          // 沙盒 iframe 限制修改 history 时静默忽略，不影响视图切换
+        }
+        syncTopHeader();
+        renderMainView();
+      }
+
+      function copyShareUrl(roleToShare) {
+        let link = '';
+        try {
+          if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+            const u = new URL(window.location.href);
+            u.searchParams.set('role', roleToShare);
+            u.searchParams.set('room', currentRoom);
+            link = u.toString();
+          } else {
+            link = `?role=${encodeURIComponent(roleToShare)}&room=${encodeURIComponent(currentRoom)}`;
+          }
+        } catch (err) {
+          link = `?role=${encodeURIComponent(roleToShare)}&room=${encodeURIComponent(currentRoom)}`;
+        }
+
+        const temp = document.createElement('textarea');
+        temp.value = link;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (e) {
+          copied = false;
+        }
+        document.body.removeChild(temp);
+
+        if (copied) {
+          showToast(`已复制「${roleToShare === 'remote' ? '手机遥控端' : '大屏展示端'}」链接（房间 #${currentRoom}）`, 'success');
+        } else {
+          showToast(`链接：${link}`);
+        }
+      }
+
+      async function toggleFullscreen() {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (err) {
+          showToast('当前环境不支持自动全屏，可尝试按 F11 进入全屏。', 'warn');
+        }
+      }
+
+      function updateFullscreenLabel() {
+        const label = document.getElementById('fullscreenLabel');
+        if (label) {
+          label.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+        }
+      }
+
+      function bindGlobalEvents() {
+        // 主题色圆点切换
+        document.querySelectorAll('.theme-dot').forEach((dot) => {
+          dot.addEventListener('click', () => {
+            const tId = dot.getAttribute('data-theme-id') || 'midnight';
+            state.themeId = tId;
+            applyTheme(tId);
+            pushState({ silent: true });
+          });
+        });
+
+        // 班务大屏 / 监考大屏切换
+        document.getElementById('modeClassBoardBtn')?.addEventListener('click', () => {
+          state.boardSubMode = 'class';
+          syncTopHeader();
+          renderMainView();
+          pushState({ silent: true });
+        });
+        document.getElementById('modeExamBoardBtn')?.addEventListener('click', () => {
+          state.boardSubMode = 'exam';
+          syncTopHeader();
+          renderMainView();
+          pushState({ silent: true });
+        });
+
+        // 大屏端 / 手机遥控端切换
+        document.getElementById('switchToBoardBtn')?.addEventListener('click', () => switchRole('board'));
+        document.getElementById('switchToRemoteBtn')?.addEventListener('click', () => switchRole('remote'));
+
+        // 全屏与提示条
+        document.getElementById('fullscreenBtn')?.addEventListener('click', toggleFullscreen);
+        document.addEventListener('fullscreenchange', updateFullscreenLabel);
+        document.getElementById('closeToastBtn')?.addEventListener('click', () => {
+          document.getElementById('toastBanner')?.classList.add('hidden');
+        });
+
+        // 云同步配置抽屉
+        const cloudDrawer = document.getElementById('cloudConfigDrawer');
+        const roomInput = document.getElementById('roomIdInput');
+        const fbInput = document.getElementById('firebaseUrlInput');
+        if (roomInput) roomInput.value = currentRoom;
+        if (fbInput) fbInput.value = cloudConfig.firebaseUrl || '';
+
+        document.getElementById('toggleCloudConfigBtn')?.addEventListener('click', () => {
+          cloudDrawer?.classList.toggle('hidden');
+        });
+        document.getElementById('closeCloudConfigBtn')?.addEventListener('click', () => {
+          cloudDrawer?.classList.add('hidden');
+        });
+
+        document.getElementById('applyRoomBtn')?.addEventListener('click', () => {
+          const nextRoom = (roomInput?.value || '').trim();
+          if (!nextRoom) {
+            showToast('请输入有效的班级房间号', 'warn');
+            return;
+          }
+          currentRoom = nextRoom;
+          state = readLocalRoomState(currentRoom);
+          lastCommandSeq = Number(state.speech?.commandSeq) || 0;
+          lastShoutId = state.latestShout?.id || null;
+          applyTheme(state.themeId);
+          syncTopHeader();
+          renderMainView();
+          startSyncChannel();
+          showToast(`已切换到房间 #${currentRoom}`, 'success');
+        });
+
+        document.getElementById('saveCloudConfigBtn')?.addEventListener('click', () => {
+          const rawUrl = (fbInput?.value || '').trim().replace(/\/+$/, '');
+          if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+            showToast('请输入以 https:// 开头的 Firebase 数据库地址', 'warn');
+            return;
+          }
+          cloudConfig = { firebaseUrl: rawUrl };
+          saveCloudConfig(cloudConfig);
+          startSyncChannel();
+          pushState();
+          showToast(rawUrl ? '已保存并连接免费云同步' : '已切换为本机实时同步', 'success');
+        });
+
+        document.getElementById('clearCloudConfigBtn')?.addEventListener('click', () => {
+          cloudConfig = { firebaseUrl: '' };
+          saveCloudConfig(cloudConfig);
+          if (fbInput) fbInput.value = '';
+          startSyncChannel();
+          showToast('已切回本机实时同步模式');
+        });
+
+        document.getElementById('copyRemoteLinkBtn')?.addEventListener('click', () => copyShareUrl('remote'));
+        document.getElementById('copyBoardLinkBtn')?.addEventListener('click', () => copyShareUrl('board'));
+
+        // 班务设置模态框
+        document.getElementById('openSettingsModalBtn')?.addEventListener('click', openSettingsModal);
+        document.getElementById('closeSettingsModalBtn')?.addEventListener('click', closeSettingsModal);
+        document.getElementById('settingsModal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'settingsModal') closeSettingsModal();
+        });
+
+        // 学科作业模态框
+        document.getElementById('closeSubjectModalBtn')?.addEventListener('click', closeSubjectModal);
+        document.getElementById('cancelSubjectModalBtn')?.addEventListener('click', closeSubjectModal);
+        document.getElementById('saveSubjectModalBtn')?.addEventListener('click', saveSubjectFromModal);
+        document.getElementById('deleteSubjectModalBtn')?.addEventListener('click', deleteSubjectFromModal);
+        document.getElementById('modalSubjectPreset')?.addEventListener('change', (e) => {
+          const val = e.target.value;
+          const nameInp = document.getElementById('modalSubjectName');
+          if (val && nameInp) nameInp.value = val;
+        });
+        document.getElementById('subjectModal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'subjectModal') closeSubjectModal();
+        });
+
+        // 单板块全屏放大模态框
+        document.getElementById('closeFocusModalBtn')?.addEventListener('click', closeFocusModal);
+        document.querySelectorAll('.focus-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            focusTabKey = btn.getAttribute('data-focus-tab') || 'homework';
+            renderFocusModal();
+          });
+        });
+        document.getElementById('focusFontDecBtn')?.addEventListener('click', () => {
+          focusFontPercent = Math.max(75, focusFontPercent - 10);
+          renderFocusModal();
+        });
+        document.getElementById('focusFontIncBtn')?.addEventListener('click', () => {
+          focusFontPercent = Math.min(160, focusFontPercent + 10);
+          renderFocusModal();
+        });
+
+        // 全屏喊话遮罩关闭
+        document.getElementById('closeShoutOverlayBtn')?.addEventListener('click', closeShoutOverlay);
+        document.getElementById('shoutOverlay')?.addEventListener('click', (e) => {
+          if (e.target.id === 'shoutOverlay') closeShoutOverlay();
+        });
+
+        // ESC 快捷键退出放大或喊话遮罩
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeFocusModal();
+            closeShoutOverlay();
+            closeSubjectModal();
+            closeSettingsModal();
+          }
+        });
+
+        // 跨标签页本地实时同步监听
+        window.addEventListener('storage', (e) => {
+          if (e.key === LOCAL_ROOM_PREFIX + currentRoom && e.newValue) {
+            try {
+              applyIncomingState(JSON.parse(e.newValue));
+            } catch (err) {
+              console.warn('同步数据解析失败：', err);
+            }
+          }
+        });
+      }
+
+      function init() {
+        applyTheme(state.themeId);
+        syncTopHeader();
+        bindGlobalEvents();
+        renderMainView();
+        onSecondTick();
+        startSyncChannel();
+        // 初次写入本地房间快照，确保同机多标签可直接监听
+        try {
+          localStorage.setItem(LOCAL_ROOM_PREFIX + currentRoom, JSON.stringify(state));
+        } catch (err) {}
+
+        setInterval(onSecondTick, 1000);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
