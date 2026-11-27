@@ -1,0 +1,3203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧班务大屏 · iOS 风格课堂大屏版</title>
+  <style>
+    /* ==========================================================================
+       1. iOS 风格设计令牌（纯本地内联 CSS，零境外 CDN 依赖，高对比度 >= 4.5:1）
+       ========================================================================== */
+    :root {
+      --font-ios: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      --radius-card: 24px;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 9999px;
+
+      /* 浅色模式（投影仪与日间强光高清晰度） */
+      --bg-canvas: #F2F2F7;
+      --bg-nav: rgba(255, 255, 255, 0.84);
+      --bg-card: #FFFFFF;
+      --bg-card-subtle: #F7F7FA;
+      --bg-input: #EFEFF4;
+      --text-primary: #111113;
+      --text-secondary: #3A3A3C;
+      --text-muted: #48484A;
+      --border-hairline: rgba(60, 60, 67, 0.14);
+      --shadow-card: 0 10px 28px -10px rgba(17, 17, 19, 0.10), 0 2px 6px rgba(17, 17, 19, 0.04);
+      --shadow-float: 0 18px 40px -12px rgba(17, 17, 19, 0.22);
+
+      /* iOS 克制语义色 */
+      --ios-blue: #0066CC;
+      --ios-blue-soft: rgba(0, 102, 204, 0.12);
+      --ios-green: #1E7E34;
+      --ios-green-soft: rgba(30, 126, 52, 0.12);
+      --ios-orange: #B84200;
+      --ios-orange-soft: rgba(184, 66, 0, 0.13);
+      --ios-red: #C91C22;
+      --ios-red-soft: rgba(201, 28, 34, 0.13);
+      --ios-indigo: #4B45C6;
+      --ios-indigo-soft: rgba(75, 69, 198, 0.12);
+      --on-accent: #FFFFFF;
+    }
+
+    html[data-theme="dark"] {
+      /* 深色模式（夜间或暗光教室舒适护眼） */
+      --bg-canvas: #0B0B0D;
+      --bg-nav: rgba(24, 24, 27, 0.84);
+      --bg-card: #1A1A1E;
+      --bg-card-subtle: #242429;
+      --bg-input: #2C2C32;
+      --text-primary: #FFFFFF;
+      --text-secondary: #E5E5EA;
+      --text-muted: #C7C7CC;
+      --border-hairline: rgba(255, 255, 255, 0.14);
+      --shadow-card: 0 12px 30px -10px rgba(0, 0, 0, 0.65);
+      --shadow-float: 0 22px 48px -12px rgba(0, 0, 0, 0.82);
+
+      --ios-blue: #2997FF;
+      --ios-blue-soft: rgba(41, 151, 255, 0.18);
+      --ios-green: #32D74B;
+      --ios-green-soft: rgba(50, 215, 75, 0.16);
+      --ios-orange: #FF9F0A;
+      --ios-orange-soft: rgba(255, 159, 10, 0.18);
+      --ios-red: #FF453A;
+      --ios-red-soft: rgba(255, 69, 58, 0.18);
+      --ios-indigo: #7D7AFF;
+      --ios-indigo-soft: rgba(125, 122, 255, 0.18);
+      --on-accent: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-ios);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    /* 轻微淡入动效（避免大幅度位移或眩光闪烁） */
+    @keyframes gentleFadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in-gentle {
+      animation: gentleFadeIn 0.22s ease-out;
+    }
+
+    /* 遥控推送到达大屏时的温和呼吸闪烁提醒（便于全班注意，且提供大按钮随时关闭） */
+    @keyframes remoteAlertBlink {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 159, 10, 0.65), var(--shadow-float);
+        border-color: var(--ios-orange);
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(255, 159, 10, 0.08), var(--shadow-float);
+        border-color: var(--ios-red);
+      }
+    }
+    .remote-blink-banner {
+      animation: remoteAlertBlink 1.35s ease-in-out infinite;
+    }
+
+    /* 滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(120, 120, 128, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* ==========================================================================
+       2. 顶部小面积毛玻璃导航栏与移动端防重叠修复
+       ========================================================================== */
+    .ios-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-nav);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .ios-topbar-inner {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 0 20px;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .ios-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .ios-brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      background: var(--ios-blue);
+      color: var(--on-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .ios-class-title {
+      font-weight: 800;
+      font-size: clamp(18px, 1.4vw, 24px);
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ios-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      font-weight: 700;
+      font-size: clamp(14px, 1vw, 18px);
+      background: var(--bg-card-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ios-nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ios-seg-wrap {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-input);
+      gap: 4px;
+    }
+
+    .ios-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-ios);
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.2;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, transform 0.12s ease;
+    }
+    .ios-btn:active {
+      transform: scale(0.98);
+    }
+    .ios-btn-primary {
+      background: var(--ios-blue);
+      color: var(--on-accent);
+    }
+    .ios-btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+    .ios-btn-ghost:hover {
+      background: var(--bg-card-subtle);
+      color: var(--text-primary);
+    }
+    .ios-btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border-color: var(--border-hairline);
+    }
+    .ios-btn-secondary:hover {
+      background: var(--bg-card-subtle);
+    }
+    .ios-btn-warn {
+      background: var(--ios-orange);
+      color: var(--on-accent);
+    }
+    .ios-btn-danger {
+      background: var(--ios-red);
+      color: var(--on-accent);
+    }
+    .ios-btn-success {
+      background: var(--ios-green);
+      color: var(--on-accent);
+    }
+
+    /* ==========================================================================
+       3. 主大屏网格布局（1920×1080 与 1366×768 零溢出无滚动条适配）
+       ========================================================================== */
+    .ios-main {
+      max-width: 1840px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 顶部主双栏：左侧「现在上什么课」超大卡，右侧「今日作业」卡 */
+    .hero-top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* 下方三段信息栏：今日课表细条、通知提醒栏、值日与倒计时 */
+    .lower-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bottom-two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* 不透明 iOS 风格卡片 */
+    .ios-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      border: 1px solid var(--border-hairline);
+      padding: 22px 26px;
+    }
+
+    /* 1920×1080 大屏字号标准：当前课程名/倒计时 >= 72px 粗体，作业正文 >= 32px，次要信息 >= 24px */
+    .now-course-hero {
+      font-size: clamp(56px, 4.3vw, 80px);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin: 6px 0;
+    }
+
+    .now-countdown-hero {
+      font-size: clamp(44px, 3.8vw, 74px);
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .now-secondary-text {
+      font-size: clamp(20px, 1.45vw, 26px);
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-secondary);
+    }
+
+    .homework-body-large {
+      font-size: clamp(22px, 1.75vw, 32px);
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text-primary);
+      white-space: pre-line;
+    }
+
+    .board-secondary-24 {
+      font-size: clamp(18px, 1.35vw, 24px);
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    /* 1366×768 紧凑高度与字号校准，保证单屏完整呈现不溢出、无滚动条 */
+    @media (min-width: 768px) and (max-height: 820px) {
+      .ios-topbar-inner {
+        min-height: 52px;
+        padding: 0 16px;
+      }
+      .ios-main {
+        padding: 10px 16px 56px;
+        gap: 10px;
+      }
+      .hero-top-grid,
+      .bottom-two-col {
+        gap: 12px;
+      }
+      .lower-stack {
+        gap: 10px;
+      }
+      .ios-card {
+        padding: 14px 18px;
+        border-radius: 20px;
+      }
+      .now-course-hero {
+        font-size: clamp(42px, 3.8vw, 60px);
+        margin: 2px 0;
+      }
+      .now-countdown-hero {
+        font-size: clamp(36px, 3.2vw, 52px);
+      }
+      .now-secondary-text {
+        font-size: 18px;
+      }
+      .homework-body-large {
+        font-size: clamp(19px, 1.5vw, 24px);
+        line-height: 1.32;
+      }
+      .board-secondary-24 {
+        font-size: 17px;
+      }
+    }
+
+    /* 小屏 / 1366 宽度下网格回退 */
+    @media (max-width: 1180px) {
+      .hero-top-grid,
+      .bottom-two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================================
+       4. 手机端（< 768px）专属修复：杜绝顶部重叠，iOS 分组列表与单手大按钮
+       ========================================================================== */
+    @media (max-width: 767px) {
+      .ios-topbar-inner {
+        min-height: 56px;
+        padding: 8px 12px;
+        gap: 8px;
+      }
+      .ios-brand-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        font-size: 15px;
+      }
+      .ios-class-title {
+        font-size: 16px;
+        max-width: 112px;
+      }
+      .ios-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .ios-nav-actions {
+        gap: 6px;
+      }
+      .ios-btn {
+        padding: 8px 11px;
+        font-size: 13px;
+        border-radius: 12px;
+      }
+      .ios-main {
+        padding: 12px 12px 84px;
+        gap: 12px;
+      }
+      .ios-card {
+        padding: 16px;
+        border-radius: 20px;
+      }
+    }
+
+    /* 辅助输入控件 */
+    .ios-input,
+    .ios-select,
+    .ios-textarea {
+      width: 100%;
+      font-family: var(--font-ios);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 15px;
+      outline: none;
+    }
+    .ios-input:focus,
+    .ios-select:focus,
+    .ios-textarea:focus {
+      border-color: var(--ios-blue);
+    }
+
+    .ios-grouped-list {
+      background: var(--bg-card-subtle);
+      border-radius: 18px;
+      border: 1px solid var(--border-hairline);
+      overflow: hidden;
+    }
+    .ios-grouped-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ios-grouped-item:last-child {
+      border-bottom: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+        color: #111113 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部轻量 Toast 提示（替代 alert） -->
+  <div id="globalToast" class="no-print hidden" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:110;max-width:560px;width:92%;">
+    <div class="ios-card" style="padding:12px 16px;border-radius:18px;box-shadow:var(--shadow-float);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;">
+        <span id="toastIcon">ℹ️</span>
+        <span id="toastText"></span>
+      </div>
+      <button id="toastCloseBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:5px 10px;font-size:13px;">关闭</button>
+    </div>
+  </div>
+
+  <!-- 手机遥控推送到达大屏：闪烁提醒横幅 + 学生/值日生可一键关闭 -->
+  <div id="remotePushAlertBanner" class="no-print remote-blink-banner hidden" style="position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:95;max-width:980px;width:94%;">
+    <div class="ios-card" style="padding:18px 22px;border-radius:24px;border-width:2px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+      <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1;">
+        <span id="remoteAlertIcon" style="font-size:34px;flex-shrink:0;">📣</span>
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="remoteAlertBadge" style="padding:3px 10px;border-radius:9999px;font-size:13px;font-weight:800;background:var(--ios-orange-soft);color:var(--ios-orange);">
+              手机遥控实时推送
+            </span>
+            <span id="remoteAlertMeta" style="font-size:14px;font-weight:700;color:var(--text-muted);"></span>
+          </div>
+          <div id="remoteAlertMessage" style="font-size:clamp(22px,2.2vw,34px);font-weight:900;color:var(--text-primary);margin-top:4px;word-break:break-word;"></div>
+          <div id="remoteAlertAudioWrap" class="hidden" style="margin-top:8px;">
+            <audio id="remoteAlertAudioPlayer" controls autoplay style="height:36px;max-width:100%;"></audio>
+          </div>
+        </div>
+      </div>
+      <button id="dismissRemotePushBtn" type="button" class="ios-btn ios-btn-danger" style="padding:12px 18px;font-size:16px;font-weight:800;flex-shrink:0;">
+        ✕ 关闭提醒
+      </button>
+    </div>
+  </div>
+
+  <!-- 教师模式 10 分钟无操作自动退出前 30 秒提示横幅 -->
+  <div id="idleWarnBanner" class="no-print hidden" style="position:fixed;top:76px;right:20px;z-index:92;max-width:420px;width:92%;">
+    <div class="ios-card" style="padding:14px 18px;border-radius:20px;border-color:var(--ios-orange);box-shadow:var(--shadow-float);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div style="font-size:14px;font-weight:800;color:var(--ios-orange);">
+        ⏳ 教师模式将自动退出（剩 <span id="idleCountdownSec" class="tabular-nums">30</span> 秒）
+      </div>
+      <button id="stayTeacherModeBtn" type="button" class="ios-btn ios-btn-warn" style="padding:7px 12px;font-size:13px;">
+        继续操作
+      </button>
+    </div>
+  </div>
+
+  <!-- 主应用工作台 -->
+  <div id="teacherWorkspace">
+    <!-- 顶部小面积毛玻璃导航栏 -->
+    <header class="ios-topbar no-print">
+      <div class="ios-topbar-inner">
+        <!-- 左侧：班级名称 + 真实日期星期 + 时钟/主题 -->
+        <div class="ios-brand-group">
+          <div class="ios-brand-badge">班</div>
+          <span id="headerClassNameDisplay" class="ios-class-title">五年级（2）班</span>
+          <input
+            id="headerClassNameInput"
+            type="text"
+            aria-label="班级名称"
+            class="ios-input hidden"
+            style="width:168px;padding:6px 10px;font-size:15px;font-weight:800;"
+          />
+          <span id="headerRealDatePill" class="ios-pill">--</span>
+          <span id="headerClockPill" class="ios-pill tabular-nums" style="display:none;">--:--:--</span>
+        </div>
+
+        <!-- 右侧：主题切换 + 3项常用导航 + 更多菜单 -->
+        <div class="ios-nav-actions">
+          <button id="cycleThemeBtn" type="button" class="ios-btn ios-btn-secondary" title="切换浅色 / 深色 / 18点后自动深色">
+            <span id="themeBtnIcon">☀️</span>
+            <span id="themeBtnText" class="mobile-hide-label">自动</span>
+          </button>
+
+          <div class="ios-seg-wrap mobile-hide-nav">
+            <button type="button" data-nav="board" class="nav-tab ios-btn ios-btn-primary">班务大屏</button>
+            <button type="button" data-nav="growth" class="nav-tab ios-btn ios-btn-ghost">成长与报告</button>
+            <button id="proOpenRemoteBtn" type="button" class="ios-btn ios-btn-ghost">📱 手机遥控</button>
+          </div>
+
+          <button id="mobileQuickRemoteBtn" type="button" class="ios-btn ios-btn-primary mobile-only-remote" style="display:none;">
+            📱 遥控
+          </button>
+
+          <div style="position:relative;">
+            <button id="moreMenuToggleBtn" type="button" class="ios-btn ios-btn-secondary">
+              更多 ▾
+            </button>
+            <div
+              id="moreMenuDropdown"
+              class="ios-card hidden"
+              style="position:absolute;right:0;top:calc(100% + 8px);width:220px;padding:8px;border-radius:18px;box-shadow:var(--shadow-float);z-index:60;"
+            >
+              <button type="button" data-nav="board" class="nav-tab ios-btn ios-btn-ghost mobile-more-item" style="width:100%;justify-content:flex-start;display:none;">
+                📺 班务大屏
+              </button>
+              <button type="button" data-nav="growth" class="nav-tab ios-btn ios-btn-ghost mobile-more-item" style="width:100%;justify-content:flex-start;display:none;">
+                🌱 成长与宠物
+              </button>
+              <button id="proOpenExamScreenBtn" type="button" class="ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;color:var(--ios-orange);">
+                ⏱ 监考 / 课前大屏
+              </button>
+              <button type="button" data-nav="report" class="nav-tab ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;">
+                📊 学期班级报告
+              </button>
+              <button type="button" data-nav="family" class="nav-tab ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;">
+                👨‍👩‍👧 家长与学生端
+              </button>
+              <div id="teacherOnlyMoreItems" class="hidden" style="border-top:1px solid var(--border-hairline);margin-top:6px;padding-top:6px;">
+                <button type="button" data-nav="import" class="nav-tab ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;color:var(--ios-blue);">
+                  📥 导入课表与名单
+                </button>
+                <button id="exportExcelBtn" type="button" class="ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;color:var(--ios-green);">
+                  📑 导出全量表格
+                </button>
+                <button id="openSyncConfigBtn" type="button" class="ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;">
+                  🕒 同步与作息时间
+                </button>
+                <button id="lockTeacherModeFromMenuBtn" type="button" class="ios-btn ios-btn-ghost" style="width:100%;justify-content:flex-start;color:var(--ios-red);">
+                  🔒 退出教师模式
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main id="appMain" class="ios-main fade-in-gentle"></main>
+
+    <!-- 底部极简状态栏 -->
+    <footer class="no-print" style="max-width:1840px;margin:0 auto;padding:8px 24px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--text-muted);">
+      <span id="footerModeHint">大屏只读展示模式 · 点击右下角小锁输入口令进入教师模式</span>
+      <span id="footerSyncDetail">已就绪</span>
+    </footer>
+  </div>
+
+  <!-- 右下角固定小锁图标：切换大屏模式 / 教师模式 -->
+  <button
+    id="floatingTeacherLockBtn"
+    type="button"
+    aria-label="切换教师模式"
+    class="no-print ios-btn ios-btn-secondary"
+    style="position:fixed;bottom:18px;right:20px;z-index:55;padding:12px 18px;border-radius:9999px;box-shadow:var(--shadow-float);font-size:15px;font-weight:800;"
+  >
+    <span id="floatingLockIcon">🔒</span>
+    <span id="floatingLockLabel">教师解锁</span>
+  </button>
+
+  <!-- 教师口令设置 / 解锁模态框（仅保存于本机 localStorage，绝不同步云端） -->
+  <div id="teacherPinModal" class="no-print hidden" style="position:fixed;inset:0;z-index:105;background:rgba(0,0,0,0.68);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="ios-card" style="max-width:440px;width:100%;box-shadow:var(--shadow-float);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h3 id="pinModalTitle" style="margin:0;font-size:20px;font-weight:800;">🔐 教师操作模式验证</h3>
+        <button id="closePinModalBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:6px 12px;font-size:14px;">取消</button>
+      </div>
+      <p id="pinModalDesc" style="margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--text-secondary);"></p>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <input
+          id="teacherPinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="请输入 4～6 位教师口令"
+          class="ios-input"
+          style="text-align:center;font-size:22px;font-weight:800;letter-spacing:8px;"
+        />
+        <div id="teacherPinConfirmWrap" class="hidden">
+          <input
+            id="teacherPinConfirmInput"
+            type="password"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="再次输入以确认口令"
+            class="ios-input"
+            style="text-align:center;font-size:22px;font-weight:800;letter-spacing:8px;"
+          />
+        </div>
+        <button id="submitTeacherPinBtn" type="button" class="ios-btn ios-btn-primary" style="width:100%;padding:13px;font-size:16px;">
+          确认
+        </button>
+      </div>
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-muted);">
+        <span>口令仅存本机，不上传云端</span>
+        <button id="forgotPinResetBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:4px 8px;font-size:13px;color:var(--ios-red);">
+          忘记口令？重置
+        </button>
+      </div>
+      <div id="forgotPinConfirmBox" class="hidden" style="margin-top:10px;padding:12px;border-radius:16px;background:var(--ios-red-soft);font-size:14px;">
+        <div style="font-weight:700;margin-bottom:8px;">清除本机口令并重新设置（不会删除作业、积分与课表数据）？</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="cancelResetPinBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:6px 12px;font-size:13px;">取消</button>
+          <button id="confirmResetPinBtn" type="button" class="ios-btn ios-btn-danger" style="padding:6px 12px;font-size:13px;">确认清除重设</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 独立家长端 / 学生端视图容器 -->
+  <div id="portalViewContainer" class="hidden" style="max-width:780px;width:100%;margin:0 auto;padding:20px 16px;"></div>
+
+  <!-- 监考 / 课前全屏大屏遮罩 -->
+  <div id="proExamScreenOverlay" class="no-print hidden" style="position:fixed;inset:0;z-index:90;background:var(--bg-canvas);color:var(--text-primary);flex-direction:column;justify-content:space-between;padding:24px 36px;">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--border-hairline);">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="ios-pill" style="background:var(--ios-orange-soft);color:var(--ios-orange);">监考 / 课前大屏</span>
+        <span id="examScreenClassLabel" class="board-secondary-24"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button id="examSpeakBtn" type="button" class="ios-btn ios-btn-primary">🔊 语音播报提示</button>
+        <button id="closeExamScreenBtn" type="button" class="ios-btn ios-btn-secondary">✕ 退出大屏</button>
+      </div>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:20px;">
+      <div id="examCountdownText" class="tabular-nums" style="font-size:clamp(76px,10vw,140px);font-weight:900;color:var(--ios-orange);line-height:1;">
+        45:00
+      </div>
+      <div id="examNoticeText" style="max-width:960px;font-size:clamp(24px,2.6vw,42px);font-weight:800;line-height:1.35;">
+        请保持教室安静，认真作答，注意时间分配。
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+        <button type="button" data-exam-sec="2700" class="exam-preset-btn ios-btn ios-btn-secondary">45分钟</button>
+        <button type="button" data-exam-sec="3600" class="exam-preset-btn ios-btn ios-btn-secondary">60分钟</button>
+        <button type="button" data-exam-sec="5400" class="exam-preset-btn ios-btn ios-btn-secondary">90分钟</button>
+        <button type="button" data-exam-sec="180" class="exam-preset-btn ios-btn ios-btn-secondary">3分钟课前</button>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:center;gap:16px;padding-top:16px;border-top:1px solid var(--border-hairline);">
+      <button id="examStartPauseBtn" type="button" class="ios-btn ios-btn-success" style="padding:14px 28px;font-size:18px;">▶ 开始计时</button>
+      <button id="examResetBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:14px 24px;font-size:18px;">↺ 重置</button>
+    </div>
+  </div>
+
+  <!-- 手机遥控控制台模态框 -->
+  <div id="proRemoteModal" class="no-print hidden" style="position:fixed;inset:0;z-index:85;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="ios-card" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-float);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:20px;font-weight:800;">📱 手机遥控控制台</h3>
+        <button id="closeProRemoteModalBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:6px 12px;">关闭</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div>
+          <label style="display:block;font-size:14px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">
+            当前班级遥控链接（发到手机微信即可打开）
+          </label>
+          <div style="display:flex;gap:8px;">
+            <input id="proRemoteShareUrl" type="text" readonly class="ios-input" style="font-size:13px;" />
+            <button id="copyProRemoteUrlBtn" type="button" class="ios-btn ios-btn-primary" style="flex-shrink:0;">复制链接</button>
+          </div>
+        </div>
+
+        <div style="padding-top:12px;border-top:1px solid var(--border-hairline);">
+          <label style="display:block;font-size:14px;font-weight:800;margin-bottom:6px;">
+            📣 推送闪烁文字提醒到大屏（大屏支持一键关闭）
+          </label>
+          <div style="display:flex;gap:8px;">
+            <input id="proRemoteShoutInput" type="text" placeholder="例如：请安静准备上课，拿出课本！" class="ios-input" />
+            <button id="proSendRemoteShoutBtn" type="button" class="ios-btn ios-btn-warn" style="flex-shrink:0;">推送文字</button>
+          </div>
+        </div>
+
+        <div style="padding-top:12px;border-top:1px solid var(--border-hairline);">
+          <label style="display:block;font-size:14px;font-weight:800;margin-bottom:8px;">
+            🔊 老师语音音色播报推送到大屏（同步闪烁提醒）
+          </label>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px;">
+            <select id="proVoiceSelect" class="ios-select">
+              <option value="">默认系统中文音色</option>
+            </select>
+            <div class="ios-pill" style="border-radius:14px;">
+              <span>语速</span>
+              <input id="proVoiceRateInput" type="range" min="0.7" max="1.4" step="0.1" value="1.0" style="width:76px;accent-color:var(--ios-blue);" />
+              <span id="proVoiceRateLabel" class="tabular-nums">1.0x</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input id="proVoiceBroadcastInput" type="text" placeholder="输入要让大屏用选定音色朗读的文字..." class="ios-input" />
+            <button id="proSendVoiceBroadcastBtn" type="button" class="ios-btn ios-btn-primary" style="flex-shrink:0;">▶ 音色播报</button>
+          </div>
+        </div>
+
+        <div style="padding-top:12px;border-top:1px solid var(--border-hairline);">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <label style="font-size:14px;font-weight:800;">🎙 老师原声录音推送到大屏（同步闪烁提醒）</label>
+            <span id="proRecordStatusText" style="font-size:13px;color:var(--text-muted);">未录音</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="proStartRecordBtn" type="button" class="ios-btn ios-btn-danger">● 开始录音</button>
+            <button id="proStopRecordBtn" type="button" disabled class="ios-btn ios-btn-secondary" style="opacity:0.5;">■ 停止录音</button>
+            <button id="proPushAudioBtn" type="button" disabled class="ios-btn ios-btn-success" style="opacity:0.5;">🚀 推送原声</button>
+          </div>
+          <audio id="proRecordedPreviewAudio" controls class="hidden" style="width:100%;height:38px;margin-top:8px;"></audio>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 随堂讲义全屏放映遮罩（保留代码以兼容既有课件数据） -->
+  <div id="proSlidePresentOverlay" class="no-print hidden" style="position:fixed;inset:0;z-index:92;background:var(--bg-canvas);color:var(--text-primary);flex-direction:column;justify-content:space-between;padding:28px 40px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border-hairline);">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="proSlideSubjBadge" class="ios-pill" style="background:var(--ios-blue-soft);color:var(--ios-blue);">课程讲义</span>
+        <h2 id="proSlideTitle" style="margin:0;font-size:22px;font-weight:800;">随堂讲义放映</h2>
+      </div>
+      <button id="proExitSlideBtn" type="button" class="ios-btn ios-btn-secondary">✕ 退出放映</button>
+    </div>
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:20px 0;overflow-y:auto;">
+      <div id="proSlideBody" class="ios-card" style="max-width:1080px;width:100%;font-size:clamp(26px,3vw,44px);font-weight:800;line-height:1.5;white-space:pre-line;"></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid var(--border-hairline);">
+      <button id="proPrevSlideBtn" type="button" class="ios-btn ios-btn-secondary">← 上一页</button>
+      <span id="proSlideCounter" class="tabular-nums" style="font-size:18px;font-weight:800;color:var(--ios-blue);">第 1 / 1 页</span>
+      <button id="proNextSlideBtn" type="button" class="ios-btn ios-btn-primary">下一页 →</button>
+    </div>
+  </div>
+
+  <!-- 云同步与作息设置模态框 -->
+  <div id="syncConfigModal" class="no-print hidden" style="position:fixed;inset:0;z-index:88;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="ios-card" style="max-width:540px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-float);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:20px;font-weight:800;">🕒 同步与作息时间设置</h3>
+        <button id="closeSyncConfigBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:6px 12px;">关闭</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label style="display:block;font-size:14px;font-weight:700;margin-bottom:6px;">班级房间号</label>
+          <input id="cfgRoomIdInput" type="text" class="ios-input" style="font-weight:700;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:14px;font-weight:700;margin-bottom:6px;">同步服务地址</label>
+          <input id="cfgFirebaseUrlInput" type="url" class="ios-input" />
+        </div>
+        <div>
+          <label style="display:block;font-size:14px;font-weight:700;margin-bottom:6px;">1～8 节起止时间（每行一节，如 08:00-08:40）</label>
+          <textarea id="cfgPeriodTimesInput" rows="4" class="ios-textarea"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:6px;">
+          <button id="pullCloudNowBtn" type="button" class="ios-btn ios-btn-secondary">立即拉取</button>
+          <button id="saveSyncConfigBtn" type="button" class="ios-btn ios-btn-primary">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 学期末自动回顾弹窗 -->
+  <div id="termRecapModal" class="no-print hidden" style="position:fixed;inset:0;z-index:88;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="ios-card" style="max-width:620px;width:100%;box-shadow:var(--shadow-float);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span class="ios-pill" style="background:var(--ios-orange-soft);color:var(--ios-orange);">🎓 学期时光回顾</span>
+        <button id="closeTermRecapBtn" type="button" class="ios-btn ios-btn-ghost" style="padding:6px 12px;">稍后再看</button>
+      </div>
+      <div id="termRecapBody" style="margin-bottom:16px;"></div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid var(--border-hairline);">
+        <button id="recapViewReportBtn" type="button" class="ios-btn ios-btn-secondary">查看完整报告</button>
+        <button id="archiveNextTermBtn" type="button" class="ios-btn ios-btn-warn">🌅 归档本学期并开启新学期</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'smart_classroom_platform_pro_v2';
+      const LOCAL_TEACHER_PIN_KEY = 'smart_classroom_local_teacher_pin_v1';
+      const LOCAL_THEME_PREF_KEY = 'smart_classroom_ios_theme_pref_v1'; // 'auto' | 'light' | 'dark'
+      const DEFAULT_FIREBASE_URL = 'https://banwudaping-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const portalMode = urlParams.get('portal');
+
+      const PET_STAGES = [
+        { minPoints: 0, emoji: '🥚', stageName: '萌芽灵蛋', desc: '正在吸收课堂能量，准备破壳！' },
+        { minPoints: 15, emoji: '🐣', stageName: '元气雏鸟', desc: '破壳而出，每天都在认真打卡！' },
+        { minPoints: 35, emoji: '🦊', stageName: '智多星小狐', desc: '思维敏捷，爱提问、守纪律！' },
+        { minPoints: 60, emoji: '🦄', stageName: '荣耀独角兽', desc: '班级之光，全能榜样小达人！' },
+        { minPoints: 100, emoji: '🐉', stageName: '星辰守护龙', desc: '跨学期传说级伙伴，光芒万丈！' },
+      ];
+
+      function getPetInfo(totalPoints) {
+        const pts = Math.max(0, Number(totalPoints) || 0);
+        let current = PET_STAGES[0];
+        let next = null;
+        for (let i = 0; i < PET_STAGES.length; i++) {
+          if (pts >= PET_STAGES[i].minPoints) {
+            current = PET_STAGES[i];
+            next = PET_STAGES[i + 1] || null;
+          }
+        }
+        const progress = next
+          ? Math.min(100, Math.round(((pts - current.minPoints) / (next.minPoints - current.minPoints)) * 100))
+          : 100;
+        return { ...current, next, progress, pts };
+      }
+
+      function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function formatNow() {
+        const d = new Date();
+        return `${todayStr()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // 主题管理：支持 'auto'（18:00 后自动深色，06:30～18:00 浅色）、'light'、'dark'
+      function getThemePref() {
+        try {
+          return localStorage.getItem(LOCAL_THEME_PREF_KEY) || 'auto';
+        } catch (e) {
+          return 'auto';
+        }
+      }
+
+      function setThemePref(pref) {
+        try {
+          localStorage.setItem(LOCAL_THEME_PREF_KEY, pref);
+        } catch (e) {}
+      }
+
+      function applyResolvedTheme() {
+        const pref = getThemePref();
+        let resolved = pref;
+        if (pref === 'auto') {
+          const hour = new Date().getHours();
+          resolved = hour >= 18 || hour < 6 ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', resolved);
+
+        const iconEl = document.getElementById('themeBtnIcon');
+        const textEl = document.getElementById('themeBtnText');
+        if (iconEl) {
+          iconEl.textContent = pref === 'auto' ? '🌗' : resolved === 'dark' ? '🌙' : '☀️';
+        }
+        if (textEl) {
+          textEl.textContent = pref === 'auto' ? '自动' : resolved === 'dark' ? '深色' : '浅色';
+        }
+      }
+
+      function cycleThemePref() {
+        const cur = getThemePref();
+        const next = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
+        setThemePref(next);
+        applyResolvedTheme();
+        const label = next === 'auto' ? '自动切换（18:00后深色）' : next === 'dark' ? '深色模式' : '浅色模式';
+        showToast(`已切换为：${label}`, 'info');
+      }
+
+      // 真实日期与星期判断
+      function getRealTodayInfo() {
+        const d = new Date();
+        const dayIdx = d.getDay();
+        const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const isWeekend = dayIdx === 0 || dayIdx === 6;
+        const scheduleDayKey = isWeekend ? '周一' : weekNames[dayIdx];
+        const dateLabel = `${d.getMonth() + 1}月${d.getDate()}日 ${weekNames[dayIdx]}`;
+        return {
+          dateStr: todayStr(),
+          dayIdx,
+          realWeekName: weekNames[dayIdx],
+          isWeekend,
+          scheduleDayKey,
+          dateLabel,
+        };
+      }
+
+      function getDefaultState() {
+        const today = todayStr();
+        const realInfo = getRealTodayInfo();
+        return {
+          className: '五年级（2）班',
+          termName: '2026-2027学年第一学期',
+          roomId: urlParams.get('room') || '305',
+          firebaseUrl: DEFAULT_FIREBASE_URL,
+          lastModifiedAt: Date.now(),
+          activeHomeworkDate: today,
+          homeworkByDate: {
+            [today]: {
+              date: today,
+              updatedAt: formatNow(),
+              subjects: {
+                '语文': '1. 精读第12课，摘抄 3 句描写神态的佳句\n2. 默写本课生字词并订正错字',
+                '数学': '1. 完成《同步练习》第 36-37 页\n2. 用两种方法验算课堂两道应用题',
+                '英语': '1. 跟读 Unit 3 课文录音 15 分钟\n2. 听写本单元 8 个核心四会单词',
+              },
+            },
+          },
+          schedule: {
+            activeDay: realInfo.scheduleDayKey,
+            periodTimes: [
+              { start: '08:00', end: '08:40' },
+              { start: '08:50', end: '09:30' },
+              { start: '10:00', end: '10:40' },
+              { start: '10:50', end: '11:30' },
+              { start: '14:00', end: '14:40' },
+              { start: '14:50', end: '15:30' },
+              { start: '15:45', end: '16:25' },
+              { start: '16:35', end: '17:15' },
+            ],
+            days: {
+              '周一': ['语文', '数学', '英语', '科学', '体育', '美术', '阅读', '班会'],
+              '周二': ['数学', '语文', '音乐', '英语', '道法', '体育', '写字', '社团'],
+              '周三': ['语文', '英语', '数学', '信息', '体育', '科学', '综合', '自习'],
+              '周四': ['数学', '语文', '美术', '英语', '音乐', '道法', '劳动', '阅读'],
+              '周五': ['语文', '数学', '英语', '科学', '体育', '班队', '校本', '整理'],
+            },
+          },
+          tempScheduleOverrides: {},
+          latestShout: null,
+          latestVoiceNote: null,
+          latestTtsCommand: null,
+          coursewareBySubject: {
+            '语文': [],
+            '数学': [],
+            '英语': [],
+          },
+          coursewarePins: {},
+          students: [
+            { id: 'stu-1', name: '陈思远', group: '第一组', points: 42, stars: 6, dutyCount: 8, inviteCode: '305-101', parentEnabled: true, pointHistory: [{ date: '09-10', points: 10 }, { date: '10-08', points: 24 }, { date: '11-01', points: 35 }, { date: '11-27', points: 42 }] },
+            { id: 'stu-2', name: '林若溪', group: '第一组', points: 65, stars: 9, dutyCount: 9, inviteCode: '305-102', parentEnabled: true, pointHistory: [{ date: '09-10', points: 15 }, { date: '10-08', points: 34 }, { date: '11-01', points: 51 }, { date: '11-27', points: 65 }] },
+            { id: 'stu-3', name: '王浩然', group: '第二组', points: 28, stars: 4, dutyCount: 7, inviteCode: '305-103', parentEnabled: true, pointHistory: [{ date: '09-10', points: 8 }, { date: '10-08', points: 16 }, { date: '11-01', points: 22 }, { date: '11-27', points: 28 }] },
+            { id: 'stu-4', name: '周子涵', group: '第二组', points: 54, stars: 7, dutyCount: 8, inviteCode: '305-104', parentEnabled: true, pointHistory: [{ date: '09-10', points: 12 }, { date: '10-08', points: 28 }, { date: '11-01', points: 43 }, { date: '11-27', points: 54 }] },
+            { id: 'stu-5', name: '张宇轩', group: '第三组', points: 19, stars: 3, dutyCount: 6, inviteCode: '305-105', parentEnabled: true, pointHistory: [{ date: '09-10', points: 5 }, { date: '10-08', points: 11 }, { date: '11-01', points: 15 }, { date: '11-27', points: 19 }] },
+            { id: 'stu-6', name: '苏沐晴', group: '第三组', points: 78, stars: 11, dutyCount: 10, inviteCode: '305-106', parentEnabled: true, pointHistory: [{ date: '09-10', points: 18 }, { date: '10-08', points: 40 }, { date: '11-01', points: 61 }, { date: '11-27', points: 78 }] },
+          ],
+          pointRecords: [
+            { id: 'pr-init-1', studentId: 'stu-2', studentName: '林若溪', delta: 2, reason: '早读声音洪亮，带领小组积极预习', time: formatNow(), undone: false },
+            { id: 'pr-init-2', studentId: 'stu-6', studentName: '苏沐晴', delta: 2, reason: '主动整理讲台教具并帮助同学订正错题', time: formatNow(), undone: false },
+          ],
+          dutyRotationIndex: 0,
+          dutyTasks: ['黑板清洁', '讲台整理', '地面保洁', '门窗检查'],
+          classNotices: [
+            { id: 'nt-1', title: '明天带好水杯与跳绳，注意课间安全', deadline: '2099-12-31', pinned: true, sender: '班主任', time: formatNow() },
+            { id: 'nt-2', title: '周三下午 15:30 召开家长会，请提前整理桌面', deadline: '2099-12-31', pinned: false, sender: '班主任', time: formatNow() },
+          ],
+          auditLogs: [],
+          wechatPushLogs: [],
+          archivedTerms: [],
+        };
+      }
+
+      function loadState() {
+        const base = getDefaultState();
+        const realInfo = getRealTodayInfo();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return base;
+          const parsed = JSON.parse(raw);
+          const merged = {
+            ...base,
+            ...parsed,
+            schedule: {
+              ...base.schedule,
+              ...(parsed.schedule || {}),
+              activeDay: realInfo.scheduleDayKey,
+            },
+            tempScheduleOverrides: parsed.tempScheduleOverrides || {},
+            pointRecords: Array.isArray(parsed.pointRecords) ? parsed.pointRecords : base.pointRecords,
+            coursewareBySubject: { ...base.coursewareBySubject, ...(parsed.coursewareBySubject || {}) },
+            coursewarePins: { ...base.coursewarePins, ...(parsed.coursewarePins || {}) },
+            homeworkByDate: parsed.homeworkByDate && Object.keys(parsed.homeworkByDate).length ? parsed.homeworkByDate : base.homeworkByDate,
+            students: Array.isArray(parsed.students) && parsed.students.length ? parsed.students : base.students,
+            classNotices: Array.isArray(parsed.classNotices) ? parsed.classNotices : base.classNotices,
+          };
+          const todayKey = realInfo.dateStr;
+          if (merged.tempScheduleOverrides && typeof merged.tempScheduleOverrides === 'object') {
+            Object.keys(merged.tempScheduleOverrides).forEach((k) => {
+              if (k !== todayKey) delete merged.tempScheduleOverrides[k];
+            });
+          }
+          delete merged.teacherPin;
+          return merged;
+        } catch (err) {
+          console.warn('读取本地数据失败，使用默认配置：', err);
+          return base;
+        }
+      }
+
+      let state = loadState();
+
+      let isTeacherMode = false;
+      let lastTeacherActivityAt = Date.now();
+      let currentTab = 'board';
+      let selectedGrowthStudentId = state.students[0]?.id || '';
+      let previewScheduleDraft = null;
+      let parentSelectedStudentId = urlParams.get('stu') || state.students[0]?.id || '';
+      let parentInviteInput = urlParams.get('code') || '';
+      let proSlidePages = [];
+      let proSlideIdx = 0;
+      let examSecondsLeft = 2700;
+      let examInitialSeconds = 2700;
+      let examRunning = false;
+      let toastTimer = null;
+      let pendingCloudSync = false;
+
+      let manualScheduleResetTimer = null;
+      let lastCheckedDateStr = getRealTodayInfo().dateStr;
+
+      // 录音与遥控推送去重状态
+      let proMediaRecorder = null;
+      let proRecordedChunks = [];
+      let proRecordedDataUrl = '';
+      let lastAlertShoutId = '';
+      let lastAlertVoiceId = '';
+      let lastAlertTtsId = '';
+
+      function getLocalTeacherPin() {
+        try {
+          return localStorage.getItem(LOCAL_TEACHER_PIN_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setLocalTeacherPin(pin) {
+        try {
+          localStorage.setItem(LOCAL_TEACHER_PIN_KEY, String(pin || ''));
+        } catch (e) {}
+      }
+
+      function clearLocalTeacherPin() {
+        try {
+          localStorage.removeItem(LOCAL_TEACHER_PIN_KEY);
+        } catch (e) {}
+      }
+
+      function touchTeacherActivity() {
+        if (isTeacherMode) {
+          lastTeacherActivityAt = Date.now();
+          document.getElementById('idleWarnBanner')?.classList.add('hidden');
+        }
+      }
+
+      function enterTeacherMode() {
+        isTeacherMode = true;
+        lastTeacherActivityAt = Date.now();
+        document.getElementById('idleWarnBanner')?.classList.add('hidden');
+        updateModeUI();
+        renderMain();
+        showToast('已进入教师操作模式（10 分钟无操作自动退回大屏）', 'success');
+      }
+
+      function exitTeacherMode(reasonMsg = '已退出教师模式，恢复大屏只读展示') {
+        isTeacherMode = false;
+        document.getElementById('idleWarnBanner')?.classList.add('hidden');
+        if (currentTab === 'import') currentTab = 'board';
+        updateModeUI();
+        renderMain();
+        showToast(reasonMsg, 'info');
+      }
+
+      function openTeacherPinModal(forceSetup = false) {
+        const modal = document.getElementById('teacherPinModal');
+        const titleEl = document.getElementById('pinModalTitle');
+        const descEl = document.getElementById('pinModalDesc');
+        const pinInput = document.getElementById('teacherPinInput');
+        const confirmWrap = document.getElementById('teacherPinConfirmWrap');
+        const confirmInput = document.getElementById('teacherPinConfirmInput');
+        const forgotBox = document.getElementById('forgotPinConfirmBox');
+        if (!modal || !pinInput) return;
+
+        const existingPin = getLocalTeacherPin();
+        const isSetup = forceSetup || !existingPin;
+        if (forgotBox) forgotBox.classList.add('hidden');
+        pinInput.value = '';
+        if (confirmInput) confirmInput.value = '';
+
+        if (isSetup) {
+          titleEl.textContent = '🔐 首次使用：请设置本机教师口令';
+          descEl.textContent = '请设置 4～6 位教师口令。口令仅保存在当前设备本地，不会同步到云端或家长/学生端。';
+          confirmWrap?.classList.remove('hidden');
+        } else {
+          titleEl.textContent = '🔐 输入教师口令解锁操作模式';
+          descEl.textContent = '请输入本机设定的 4～6 位教师口令，解锁后可修改作业、通知、临时调课与积分。';
+          confirmWrap?.classList.add('hidden');
+        }
+
+        modal.dataset.mode = isSetup ? 'setup' : 'verify';
+        modal.classList.remove('hidden');
+        setTimeout(() => pinInput.focus(), 50);
+      }
+
+      function updateModeUI() {
+        const lockIcon = document.getElementById('floatingLockIcon');
+        const lockLabel = document.getElementById('floatingLockLabel');
+        const lockBtn = document.getElementById('floatingTeacherLockBtn');
+        const teacherMore = document.getElementById('teacherOnlyMoreItems');
+        const footerHint = document.getElementById('footerModeHint');
+        const nameDisplay = document.getElementById('headerClassNameDisplay');
+        const nameInput = document.getElementById('headerClassNameInput');
+
+        if (isTeacherMode) {
+          if (lockIcon) lockIcon.textContent = '🔓';
+          if (lockLabel) lockLabel.textContent = '退出教师模式';
+          if (lockBtn) {
+            lockBtn.className = 'no-print ios-btn ios-btn-warn';
+            lockBtn.style.cssText = 'position:fixed;bottom:18px;right:20px;z-index:55;padding:12px 18px;border-radius:9999px;box-shadow:var(--shadow-float);font-size:15px;font-weight:800;';
+          }
+          teacherMore?.classList.remove('hidden');
+          if (footerHint) footerHint.textContent = '教师操作模式已解锁（10 分钟无操作自动退回大屏）';
+          nameDisplay?.classList.add('hidden');
+          if (nameInput) {
+            nameInput.classList.remove('hidden');
+            nameInput.value = state.className || '五年级（2）班';
+          }
+        } else {
+          if (lockIcon) lockIcon.textContent = '🔒';
+          if (lockLabel) lockLabel.textContent = '教师解锁';
+          if (lockBtn) {
+            lockBtn.className = 'no-print ios-btn ios-btn-secondary';
+            lockBtn.style.cssText = 'position:fixed;bottom:18px;right:20px;z-index:55;padding:12px 18px;border-radius:9999px;box-shadow:var(--shadow-float);font-size:15px;font-weight:800;';
+          }
+          teacherMore?.classList.add('hidden');
+          if (footerHint) footerHint.textContent = '大屏只读展示模式 · 点击右下角小锁输入口令进入教师模式';
+          if (nameDisplay) {
+            nameDisplay.textContent = state.className || '五年级（2）班';
+            nameDisplay.classList.remove('hidden');
+          }
+          nameInput?.classList.add('hidden');
+        }
+      }
+
+      function showToast(msg, type = 'info') {
+        const box = document.getElementById('globalToast');
+        const text = document.getElementById('toastText');
+        const icon = document.getElementById('toastIcon');
+        if (!box || !text || !icon) return;
+        text.textContent = msg;
+        icon.textContent = type === 'warn' ? '⚠️' : type === 'success' ? '✅' : 'ℹ️';
+        box.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 3800);
+      }
+
+      function saveState() {
+        state.lastModifiedAt = Date.now();
+        const cleanPayload = { ...state };
+        delete cleanPayload.teacherPin;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanPayload));
+        } catch (e) {}
+        pushToCloud(cleanPayload);
+      }
+
+      function getCloudEndpoint() {
+        const base = (state.firebaseUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, '');
+        const room = encodeURIComponent((state.roomId || '305').trim());
+        return `${base}/rooms/${room}/proPlatformState.json`;
+      }
+
+      async function pushToCloud(payload = null) {
+        if (!state.firebaseUrl) return;
+        if (!navigator.onLine) {
+          pendingCloudSync = true;
+          return;
+        }
+        const dataToSend = payload || { ...state };
+        delete dataToSend.teacherPin;
+        try {
+          const res = await fetch(getCloudEndpoint(), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dataToSend),
+          });
+          if (res.ok) {
+            pendingCloudSync = false;
+            const footer = document.getElementById('footerSyncDetail');
+            if (footer) footer.textContent = `房间 ${state.roomId} · ${formatNow()}`;
+          }
+        } catch (err) {
+          pendingCloudSync = true;
+        }
+      }
+
+      async function pullFromCloud(notify = false) {
+        if (!state.firebaseUrl || !navigator.onLine) return;
+        try {
+          const res = await fetch(getCloudEndpoint());
+          if (!res.ok) return;
+          const remote = await res.json();
+          if (remote && typeof remote === 'object' && Number(remote.lastModifiedAt) > Number(state.lastModifiedAt || 0)) {
+            const currentViewingDay = state.schedule.activeDay;
+            delete remote.teacherPin;
+            state = {
+              ...getDefaultState(),
+              ...remote,
+              schedule: { ...getDefaultState().schedule, ...(remote.schedule || {}), activeDay: currentViewingDay },
+              tempScheduleOverrides: remote.tempScheduleOverrides || {},
+              pointRecords: Array.isArray(remote.pointRecords) ? remote.pointRecords : state.pointRecords,
+              classNotices: Array.isArray(remote.classNotices) ? remote.classNotices : state.classNotices,
+              coursewareBySubject: { ...getDefaultState().coursewareBySubject, ...(remote.coursewareBySubject || {}) },
+              coursewarePins: { ...getDefaultState().coursewarePins, ...(remote.coursewarePins || {}) },
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            consumeIncomingRemoteAlerts();
+            if (portalMode) renderPortalView();
+            else renderMain();
+            if (notify) showToast('已拉取最新数据', 'success');
+          } else if (notify) {
+            showToast('当前已是最新数据');
+          }
+        } catch (err) {
+          if (notify) showToast('拉取失败，当前使用本地数据', 'warn');
+        }
+      }
+
+      // 展示手机遥控推送的闪烁提醒横幅（文字、音色播报、原声均可触发，且支持一键关闭）
+      function triggerRemoteBlinkAlert({ badge, message, meta, audioDataUrl = '' }) {
+        if (portalMode) return;
+        const banner = document.getElementById('remotePushAlertBanner');
+        const badgeEl = document.getElementById('remoteAlertBadge');
+        const metaEl = document.getElementById('remoteAlertMeta');
+        const msgEl = document.getElementById('remoteAlertMessage');
+        const audioWrap = document.getElementById('remoteAlertAudioWrap');
+        const audioEl = document.getElementById('remoteAlertAudioPlayer');
+        if (!banner || !msgEl) return;
+
+        if (badgeEl) badgeEl.textContent = badge || '手机遥控实时推送';
+        if (metaEl) metaEl.textContent = meta || '';
+        msgEl.textContent = message || '';
+
+        if (audioDataUrl && audioEl && audioWrap) {
+          audioWrap.classList.remove('hidden');
+          audioEl.src = audioDataUrl;
+          audioEl.play().catch(() => {});
+        } else if (audioWrap && audioEl) {
+          audioWrap.classList.add('hidden');
+          audioEl.pause();
+          audioEl.src = '';
+        }
+
+        banner.classList.remove('hidden');
+      }
+
+      function dismissRemoteBlinkAlert() {
+        const banner = document.getElementById('remotePushAlertBanner');
+        const audioEl = document.getElementById('remoteAlertAudioPlayer');
+        if (audioEl) {
+          audioEl.pause();
+          audioEl.src = '';
+        }
+        banner?.classList.add('hidden');
+      }
+
+      function populateVoiceSelectOptions() {
+        const sel = document.getElementById('proVoiceSelect');
+        if (!sel || !('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (!voices.length) return;
+        const prevVal = sel.value;
+        const zhVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().includes('zh'));
+        const list = zhVoices.length ? zhVoices : voices;
+        sel.innerHTML =
+          '<option value="">默认系统中文音色</option>' +
+          list.map((v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)}</option>`).join('');
+        if (prevVal) sel.value = prevVal;
+      }
+
+      function speakWithSelectedVoice(text, voiceName = '', rate = 1.0) {
+        const clean = String(text || '').trim();
+        if (!clean || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = 'zh-CN';
+          utter.rate = Number(rate) || 1.0;
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          if (voiceName) {
+            const matched = voices.find((v) => v.name === voiceName);
+            if (matched) utter.voice = matched;
+          } else {
+            const zhDefault = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh'));
+            if (zhDefault) utter.voice = zhDefault;
+          }
+          window.speechSynthesis.speak(utter);
+        } catch (err) {}
+      }
+
+      function consumeIncomingRemoteAlerts() {
+        if (portalMode) return;
+        if (state.latestShout && state.latestShout.id && state.latestShout.id !== lastAlertShoutId) {
+          lastAlertShoutId = state.latestShout.id;
+          triggerRemoteBlinkAlert({
+            badge: '📣 手机遥控文字提醒',
+            message: state.latestShout.text || '',
+            meta: `${state.latestShout.sender || '老师'} · ${state.latestShout.timeStr || ''}`,
+          });
+        }
+        if (state.latestTtsCommand && state.latestTtsCommand.id && state.latestTtsCommand.id !== lastAlertTtsId) {
+          lastAlertTtsId = state.latestTtsCommand.id;
+          const cmd = state.latestTtsCommand;
+          triggerRemoteBlinkAlert({
+            badge: '🔊 手机遥控语音播报',
+            message: cmd.text || '',
+            meta: `${cmd.sender || '老师'} · ${cmd.timeStr || ''}`,
+          });
+          speakWithSelectedVoice(cmd.text, cmd.voiceName || '', cmd.rate || 1.0);
+        }
+        if (state.latestVoiceNote && state.latestVoiceNote.id && state.latestVoiceNote.id !== lastAlertVoiceId) {
+          lastAlertVoiceId = state.latestVoiceNote.id;
+          const vn = state.latestVoiceNote;
+          triggerRemoteBlinkAlert({
+            badge: '🎙 手机遥控老师原声',
+            message: '老师发来一段语音提醒，正在播放',
+            meta: `${vn.sender || '老师'} · ${vn.timeStr || ''}`,
+            audioDataUrl: vn.audioDataUrl || '',
+          });
+        }
+      }
+
+      function getEffectivePeriodsForDay(dayKey) {
+        const baseList = [...(state.schedule?.days?.[dayKey] || [])];
+        const realInfo = getRealTodayInfo();
+        if (dayKey === realInfo.scheduleDayKey && !realInfo.isWeekend) {
+          const todayOverrides = state.tempScheduleOverrides?.[realInfo.dateStr] || {};
+          Object.keys(todayOverrides).forEach((idxStr) => {
+            const idx = Number(idxStr);
+            if (Number.isFinite(idx) && idx >= 0 && idx < baseList.length && todayOverrides[idxStr]) {
+              baseList[idx] = todayOverrides[idxStr];
+            }
+          });
+        }
+        return baseList;
+      }
+
+      function scheduleAutoReturnToToday() {
+        if (manualScheduleResetTimer) clearTimeout(manualScheduleResetTimer);
+        manualScheduleResetTimer = setTimeout(() => {
+          const realInfo = getRealTodayInfo();
+          if (state.schedule.activeDay !== realInfo.scheduleDayKey) {
+            state.schedule.activeDay = realInfo.scheduleDayKey;
+            renderMain();
+            showToast(`5 分钟无操作，课表已自动回到今天（${realInfo.isWeekend ? '今天休息·下周一预览' : realInfo.realWeekName}）`);
+          }
+        }, 5 * 60 * 1000);
+      }
+
+      // 「现在上什么课」状态计算（上课中 / 课间休息 / 放学后 / 周末休息）
+      function computeNowLessonCardData() {
+        const realInfo = getRealTodayInfo();
+        const times = Array.isArray(state.schedule?.periodTimes) && state.schedule.periodTimes.length
+          ? state.schedule.periodTimes
+          : getDefaultState().schedule.periodTimes;
+        const todayPeriods = getEffectivePeriodsForDay(realInfo.scheduleDayKey);
+
+        if (realInfo.isWeekend) {
+          return {
+            stateType: 'weekend',
+            badgeText: `🌴 今天休息 · ${realInfo.realWeekName}`,
+            courseTitle: '今天休息',
+            countdownLabel: '周末愉快',
+            subLine: `下周一第一节：${todayPeriods[0] || '语文'}（${times[0]?.start || '08:00'} 开始）`,
+            nextLine: '已默认展示下周一课表',
+            percent: 0,
+            accentColor: 'var(--ios-blue)',
+            softBg: 'var(--ios-blue-soft)',
+          };
+        }
+
+        const toMin = (hhmm) => {
+          const [h, m] = String(hhmm || '00:00').split(':').map(Number);
+          return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+        };
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+
+        for (let i = 0; i < times.length; i++) {
+          const s = toMin(times[i].start);
+          const e = toMin(times[i].end);
+          if (nowMin >= s && nowMin <= e) {
+            const pct = Math.min(100, Math.max(2, Math.round(((nowMin - s) / Math.max(1, e - s)) * 100)));
+            const leftMin = Math.max(1, Math.ceil(e - nowMin));
+            const subj = todayPeriods[i] || `第${i + 1}节`;
+            const hasNext = i + 1 < todayPeriods.length && times[i + 1];
+            return {
+              stateType: 'in_class',
+              badgeText: `正在上课 · 第 ${i + 1} 节`,
+              courseTitle: subj,
+              countdownLabel: `还剩 ${leftMin} 分钟`,
+              subLine: `${times[i].end} 下课 · ${hasNext ? `下一节：${todayPeriods[i + 1]}（${times[i + 1].start}）` : '今日最后一节'}`,
+              nextLine: hasNext ? `下一节：第 ${i + 2} 节 ${todayPeriods[i + 1]} · ${times[i + 1].start} 开始` : '本节结束后准备放学',
+              percent: pct,
+              accentColor: 'var(--ios-green)',
+              softBg: 'var(--ios-green-soft)',
+            };
+          }
+        }
+
+        const firstStart = toMin(times[0]?.start || '08:00');
+        if (nowMin < firstStart) {
+          const waitMin = Math.max(1, Math.ceil(firstStart - nowMin));
+          return {
+            stateType: 'before_school',
+            badgeText: `课前准备 · ${realInfo.realWeekName}`,
+            courseTitle: todayPeriods[0] || '第一节',
+            countdownLabel: `${waitMin} 分钟后上课`,
+            subLine: `${times[0]?.start || '08:00'} 开始上课 · 请准备好课本与文具`,
+            nextLine: `第二节：${todayPeriods[1] || '数学'}（${times[1]?.start || '08:50'}）`,
+            percent: 0,
+            accentColor: 'var(--ios-blue)',
+            softBg: 'var(--ios-blue-soft)',
+          };
+        }
+
+        for (let i = 0; i < times.length - 1; i++) {
+          const e = toMin(times[i].end);
+          const nextS = toMin(times[i + 1].start);
+          if (nowMin > e && nowMin < nextS) {
+            const leftBreakMin = Math.max(1, Math.ceil(nextS - nowMin));
+            const pct = Math.min(100, Math.max(6, Math.round(((nowMin - e) / Math.max(1, nextS - e)) * 100)));
+            const nextSubj = todayPeriods[i + 1] || `第${i + 2}节`;
+            return {
+              stateType: 'break',
+              badgeText: '课间休息',
+              courseTitle: `下节：${nextSubj}`,
+              countdownLabel: `还有 ${leftBreakMin} 分钟上课`,
+              subLine: `课间休息，还有 ${leftBreakMin} 分钟上课，下一节：${nextSubj}`,
+              nextLine: `${times[i + 1].start} 上课 · 请整理桌面并准备${nextSubj}课本`,
+              percent: pct,
+              accentColor: 'var(--ios-orange)',
+              softBg: 'var(--ios-orange-soft)',
+            };
+          }
+        }
+
+        return {
+          stateType: 'after_school',
+          badgeText: `今日课程已结束 · ${realInfo.realWeekName}`,
+          courseTitle: '今日课程已结束',
+          countdownLabel: '别忘了今天的作业',
+          subLine: '今日课程已结束，别忘了今天的作业',
+          nextLine: '请核对右侧今日作业并有序整理书包',
+          percent: 100,
+          accentColor: 'var(--ios-indigo)',
+          softBg: 'var(--ios-indigo-soft)',
+        };
+      }
+
+      function switchTab(tabName) {
+        currentTab = tabName;
+        document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isMatch = btn.getAttribute('data-nav') === tabName;
+          if (btn.closest('.ios-seg-wrap')) {
+            btn.className = isMatch ? 'nav-tab ios-btn ios-btn-primary' : 'nav-tab ios-btn ios-btn-ghost';
+          }
+        });
+        renderMain();
+      }
+
+      function ensureHomeworkDateRecord(dateKey) {
+        if (!state.homeworkByDate[dateKey]) {
+          state.homeworkByDate[dateKey] = {
+            date: dateKey,
+            updatedAt: formatNow(),
+            subjects: { '语文': '', '数学': '', '英语': '' },
+          };
+        }
+        return state.homeworkByDate[dateKey];
+      }
+
+      function adjustStudentPointsWithReason(studentId, delta, reasonText) {
+        const stu = state.students.find((s) => s.id === studentId);
+        if (!stu) return;
+        const cleanDelta = Number(delta) || 0;
+        if (cleanDelta === 0) return;
+        const reason = String(reasonText || '').trim() || (cleanDelta > 0 ? '课堂表现积极' : '课堂纪律提醒');
+
+        stu.points = Math.max(0, (Number(stu.points) || 0) + cleanDelta);
+        if (cleanDelta > 0) stu.stars = (Number(stu.stars) || 0) + 1;
+
+        const todayShort = todayStr().slice(5);
+        if (!Array.isArray(stu.pointHistory)) stu.pointHistory = [];
+        const lastEntry = stu.pointHistory[stu.pointHistory.length - 1];
+        if (lastEntry && lastEntry.date === todayShort) {
+          lastEntry.points = stu.points;
+        } else {
+          stu.pointHistory.push({ date: todayShort, points: stu.points });
+        }
+
+        if (!Array.isArray(state.pointRecords)) state.pointRecords = [];
+        state.pointRecords.unshift({
+          id: `pr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          studentId: stu.id,
+          studentName: stu.name,
+          delta: cleanDelta,
+          reason,
+          time: formatNow(),
+          undone: false,
+        });
+        if (state.pointRecords.length > 30) state.pointRecords.length = 30;
+        saveState();
+      }
+
+      function undoLastPointRecord() {
+        if (!Array.isArray(state.pointRecords)) return false;
+        const target = state.pointRecords.find((r) => !r.undone);
+        if (!target) {
+          showToast('当前没有可撤销的记录', 'warn');
+          return false;
+        }
+        const stu = state.students.find((s) => s.id === target.studentId);
+        if (stu) {
+          stu.points = Math.max(0, (Number(stu.points) || 0) - Number(target.delta || 0));
+          if (target.delta > 0 && stu.stars > 0) stu.stars -= 1;
+        }
+        target.undone = true;
+        saveState();
+        showToast(`已撤销：${target.studentName} ${target.delta > 0 ? '+' : ''}${target.delta} 分`, 'success');
+        return true;
+      }
+
+      function getActiveClassNotices() {
+        const today = todayStr();
+        const list = Array.isArray(state.classNotices) ? state.classNotices : [];
+        return list
+          .filter((nt) => !nt.deadline || nt.deadline >= today)
+          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      }
+
+      function computeGroupScores() {
+        const map = {};
+        state.students.forEach((s) => {
+          const g = s.group || '默认组';
+          if (!map[g]) map[g] = { group: g, totalPoints: 0 };
+          map[g].totalPoints += Number(s.points) || 0;
+        });
+        return Object.values(map).sort((a, b) => b.totalPoints - a.totalPoints);
+      }
+
+      // 手机端极简 iOS 分组视图（未解锁口令时只读；解锁口令后可录入）
+      function renderMobileLiteView(main) {
+        const realInfo = getRealTodayInfo();
+        const dates = Object.keys(state.homeworkByDate).sort().reverse();
+        const activeDate = state.homeworkByDate[state.activeHomeworkDate] ? state.activeHomeworkDate : dates[0] || todayStr();
+        const hwRec = ensureHomeworkDateRecord(activeDate);
+        const subjects = Object.keys(hwRec.subjects);
+        const nowCard = computeNowLessonCardData();
+        const activeNotices = getActiveClassNotices();
+        const todayPeriods = getEffectivePeriodsForDay(realInfo.scheduleDayKey);
+
+        if (!isTeacherMode) {
+          main.innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div class="ios-card" style="border-left:6px solid ${nowCard.accentColor};">
+                <div style="font-size:13px;font-weight:800;color:${nowCard.accentColor};">${escapeHtml(nowCard.badgeText)}</div>
+                <div style="font-size:28px;font-weight:900;margin:4px 0;">${escapeHtml(nowCard.courseTitle)} · ${escapeHtml(nowCard.countdownLabel)}</div>
+                <div style="font-size:15px;font-weight:600;color:var(--text-secondary);">${escapeHtml(nowCard.subLine)}</div>
+              </div>
+
+              <div class="ios-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                  <span style="font-size:17px;font-weight:800;color:var(--ios-orange);">📢 班级通知</span>
+                  <button id="mobileUnlockHintBtn" type="button" class="ios-btn ios-btn-primary" style="padding:8px 14px;font-size:14px;">
+                    🔒 输入口令录入
+                  </button>
+                </div>
+                <div class="ios-grouped-list">
+                  ${
+                    activeNotices.length === 0
+                      ? `<div class="ios-grouped-item" style="color:var(--text-muted);">暂无生效中的通知</div>`
+                      : activeNotices
+                          .map(
+                            (nt) => `
+                        <div class="ios-grouped-item">
+                          <span style="font-size:16px;font-weight:700;">${nt.pinned ? '📌 ' : ''}${escapeHtml(nt.title)}</span>
+                        </div>
+                      `
+                          )
+                          .join('')
+                  }
+                </div>
+              </div>
+
+              <div class="ios-card">
+                <div style="font-size:17px;font-weight:800;margin-bottom:10px;">📚 今日作业（${escapeHtml(activeDate)}）</div>
+                <div class="ios-grouped-list">
+                  ${subjects
+                    .map(
+                      (subj) => `
+                    <div class="ios-grouped-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+                      <span style="font-size:14px;font-weight:800;color:var(--ios-blue);">${escapeHtml(subj)}</span>
+                      <span style="font-size:17px;font-weight:700;white-space:pre-line;">${escapeHtml(hwRec.subjects[subj] || '今日暂无作业')}</span>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('mobileUnlockHintBtn')?.addEventListener('click', () => openTeacherPinModal(false));
+          return;
+        }
+
+        const lastUndoable = (state.pointRecords || []).find((r) => !r.undone);
+        main.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="ios-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+                <span style="font-size:18px;font-weight:800;">📝 录入今日作业</span>
+                <input id="hwDatePicker" type="date" value="${escapeHtml(activeDate)}" class="ios-input" style="width:auto;padding:8px 12px;font-size:14px;" />
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${subjects
+                  .map(
+                    (subj) => `
+                  <div style="background:var(--bg-card-subtle);padding:12px;border-radius:16px;border:1px solid var(--border-hairline);">
+                    <div style="font-size:14px;font-weight:800;color:var(--ios-blue);margin-bottom:6px;">${escapeHtml(subj)}</div>
+                    <textarea data-hw-subj="${escapeHtml(subj)}" rows="2" placeholder="输入${escapeHtml(subj)}作业..." class="hw-subj-textarea ios-textarea">${escapeHtml(
+                      hwRec.subjects[subj] || ''
+                    )}</textarea>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <input id="newHwSubjectInput" type="text" placeholder="新增学科（如：道法）" class="ios-input" />
+                <button id="addHwSubjectBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:12px 16px;">+ 添加</button>
+              </div>
+            </div>
+
+            <div class="ios-card">
+              <div style="font-size:18px;font-weight:800;color:var(--ios-orange);margin-bottom:10px;">📢 发布与管理通知</div>
+              <input id="mobileNoticeTitleInput" type="text" placeholder="通知内容（如：明天带水杯）" class="ios-input" style="margin-bottom:8px;" />
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                <input id="mobileNoticeDeadlineInput" type="date" value="${escapeHtml(todayStr())}" class="ios-input" style="width:auto;padding:8px 10px;" />
+                <label style="display:flex;align-items:center;gap:4px;font-size:14px;font-weight:700;">
+                  <input id="mobileNoticePinCheck" type="checkbox" style="width:18px;height:18px;accent-color:var(--ios-orange);" />
+                  <span>置顶</span>
+                </label>
+                <button id="mobileAddNoticeBtn" type="button" class="ios-btn ios-btn-warn" style="margin-left:auto;padding:10px 18px;">发布</button>
+              </div>
+              <div class="ios-grouped-list">
+                ${activeNotices
+                  .map(
+                    (nt) => `
+                  <div class="ios-grouped-item">
+                    <span style="font-size:15px;font-weight:700;">${nt.pinned ? '📌 ' : ''}${escapeHtml(nt.title)}</span>
+                    <button type="button" data-del-notice="${nt.id}" class="del-notice-btn ios-btn ios-btn-danger" style="padding:7px 12px;font-size:13px;">删除</button>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="ios-card">
+              <div style="font-size:18px;font-weight:800;color:var(--ios-blue);margin-bottom:10px;">🔄 今日临时调课</div>
+              <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <select id="mobileTempSlotSelect" class="ios-select" style="width:auto;">
+                  ${todayPeriods.map((s, idx) => `<option value="${idx}">第${idx + 1}节（${escapeHtml(s)}）</option>`).join('')}
+                </select>
+                <input id="mobileTempSubjInput" type="text" placeholder="改为（如：科学）" class="ios-input" />
+                <button id="mobileApplyTempSubjBtn" type="button" class="ios-btn ios-btn-primary" style="padding:10px 16px;">临调</button>
+              </div>
+
+              <div style="padding-top:12px;border-top:1px solid var(--border-hairline);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                  <span style="font-size:16px;font-weight:800;color:var(--ios-green);">🌟 学生加减分</span>
+                  ${
+                    lastUndoable
+                      ? `<button id="mobileUndoPointBtn" type="button" class="ios-btn ios-btn-warn" style="padding:8px 14px;font-size:13px;">↩ 撤销上一步</button>`
+                      : ''
+                  }
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <select id="mobilePtStudentSelect" class="ios-select">
+                    ${state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}（${s.points}分）</option>`).join('')}
+                  </select>
+                  <select id="mobilePtDeltaSelect" class="ios-select">
+                    <option value="2">+2 分（表扬）</option>
+                    <option value="1">+1 分（表扬）</option>
+                    <option value="3">+3 分（榜样）</option>
+                    <option value="-1">-1 分（提醒）</option>
+                    <option value="-2">-2 分（扣分）</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <input id="mobilePtReasonInput" type="text" placeholder="填写原因（必填）" class="ios-input" />
+                  <button id="mobileSubmitPointBtn" type="button" class="ios-btn ios-btn-success" style="padding:10px 18px;">记录</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        bindCommonBoardEvents(hwRec, activeDate);
+      }
+
+      // 桌面/教室大屏主看板（左「现在上什么课」+ 右「今日作业」+ 下方「课表细条 / 通知提醒 / 值日与荣誉」）
+      function renderBoardTab(main) {
+        if (window.innerWidth < 768) {
+          renderMobileLiteView(main);
+          return;
+        }
+
+        const realInfo = getRealTodayInfo();
+        const viewingDay = state.schedule.activeDay || realInfo.scheduleDayKey;
+        const periods = getEffectivePeriodsForDay(viewingDay);
+        const todayOverrides =
+          viewingDay === realInfo.scheduleDayKey && !realInfo.isWeekend
+            ? state.tempScheduleOverrides?.[realInfo.dateStr] || {}
+            : {};
+
+        const nowCard = computeNowLessonCardData();
+        const dates = Object.keys(state.homeworkByDate).sort().reverse();
+        const activeDate = state.homeworkByDate[state.activeHomeworkDate] ? state.activeHomeworkDate : dates[0] || todayStr();
+        const hwRec = ensureHomeworkDateRecord(activeDate);
+        const subjects = Object.keys(hwRec.subjects);
+        const activeNotices = getActiveClassNotices();
+
+        const positivePraises = (state.pointRecords || []).filter((r) => !r.undone && Number(r.delta) > 0).slice(0, 3);
+        const groupScores = computeGroupScores();
+
+        const groupSize = Math.max(1, Math.ceil(state.students.length / 4));
+        const rotIdx = Number(state.dutyRotationIndex || 0) % Math.max(1, state.students.length);
+        const todayDutyStudents = [];
+        for (let i = 0; i < Math.min(groupSize, state.students.length); i++) {
+          todayDutyStudents.push(state.students[(rotIdx + i) % state.students.length]);
+        }
+
+        const lastUndoable = (state.pointRecords || []).find((r) => !r.undone);
+
+        let scheduleHeadingText = '';
+        if (realInfo.isWeekend && viewingDay === '周一') {
+          scheduleHeadingText = `今天休息（${realInfo.realWeekName}）· 预览下周一课表`;
+        } else if (viewingDay === realInfo.scheduleDayKey) {
+          scheduleHeadingText = `今日课表（${realInfo.realWeekName}）`;
+        } else {
+          scheduleHeadingText = `课表预览：${viewingDay}（今天${realInfo.realWeekName}，5分钟自动跳回）`;
+        }
+
+        main.innerHTML = `
+          <!-- 上半双栏：左「现在上什么课」超大卡片 + 右「今日作业」卡片 -->
+          <div class="hero-top-grid">
+            <!-- 左侧：「现在上什么课」超大主视觉卡片 -->
+            <section id="nowLessonHeroCard" class="ios-card" style="border-left:8px solid ${nowCard.accentColor};display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span id="nowCardBadge" style="padding:6px 14px;border-radius:9999px;font-size:16px;font-weight:800;background:${nowCard.softBg};color:${nowCard.accentColor};">
+                  ${escapeHtml(nowCard.badgeText)}
+                </span>
+                <span id="nowCardNextLine" class="now-secondary-text" style="font-size:18px;">
+                  ${escapeHtml(nowCard.nextLine)}
+                </span>
+              </div>
+
+              <div>
+                <div id="nowCardCourseTitle" class="now-course-hero">
+                  ${escapeHtml(nowCard.courseTitle)}
+                </div>
+                <div id="nowCardCountdownLabel" class="now-countdown-hero tabular-nums" style="color:${nowCard.accentColor};">
+                  ${escapeHtml(nowCard.countdownLabel)}
+                </div>
+              </div>
+
+              <div>
+                <div id="nowCardSubLine" class="now-secondary-text" style="margin-bottom:10px;">
+                  ${escapeHtml(nowCard.subLine)}
+                </div>
+                <div style="width:100%;height:12px;border-radius:9999px;background:var(--bg-input);overflow:hidden;">
+                  <div id="nowCardProgressBar" style="height:100%;width:${nowCard.percent}%;background:${nowCard.accentColor};border-radius:9999px;transition:width 0.4s ease;"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 右侧：「今日作业」大字卡片 -->
+            <section class="ios-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <h2 style="margin:0;font-size:clamp(22px,1.8vw,30px);font-weight:900;">今日作业</h2>
+                  <span class="ios-pill" style="font-size:15px;">${escapeHtml(activeDate)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <input id="hwDatePicker" type="date" value="${escapeHtml(activeDate)}" class="ios-input" style="width:auto;padding:7px 12px;font-size:14px;font-weight:700;" />
+                  ${
+                    isTeacherMode
+                      ? `<button id="createTomorrowHwBtn" type="button" class="ios-btn ios-btn-primary" style="padding:8px 14px;font-size:14px;">+ 明日作业</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:12px;max-height:360px;overflow-y:auto;padding-right:2px;">
+                ${subjects
+                  .map(
+                    (subj) => `
+                  <div style="background:var(--bg-card-subtle);border-radius:18px;padding:14px 18px;border:1px solid var(--border-hairline);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                      <span style="font-size:16px;font-weight:800;color:var(--ios-blue);">${escapeHtml(subj)}</span>
+                      ${
+                        isTeacherMode && subjects.length > 1
+                          ? `<button type="button" data-del-hw-subj="${escapeHtml(subj)}" class="del-hw-subj-btn ios-btn ios-btn-ghost" style="padding:4px 8px;font-size:12px;color:var(--ios-red);">删除</button>`
+                          : ''
+                      }
+                    </div>
+                    ${
+                      isTeacherMode
+                        ? `<textarea data-hw-subj="${escapeHtml(subj)}" rows="2" placeholder="输入${escapeHtml(subj)}作业..." class="hw-subj-textarea ios-textarea" style="font-size:17px;font-weight:700;">${escapeHtml(
+                            hwRec.subjects[subj] || ''
+                          )}</textarea>`
+                        : `<div class="homework-body-large">${escapeHtml((hwRec.subjects[subj] || '').trim() || '今日暂无作业')}</div>`
+                    }
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+
+              ${
+                isTeacherMode
+                  ? `
+                <div style="display:flex;gap:8px;padding-top:6px;border-top:1px solid var(--border-hairline);">
+                  <input id="newHwSubjectInput" type="text" placeholder="新增学科（如：道法）" class="ios-input" style="font-size:14px;" />
+                  <button id="addHwSubjectBtn" type="button" class="ios-btn ios-btn-secondary" style="flex-shrink:0;">+ 添加学科</button>
+                </div>
+              `
+                  : ''
+              }
+            </section>
+          </div>
+
+          <!-- 下方依次：今日课表细条、通知提醒栏、值日与正向荣誉 -->
+          <div class="lower-stack">
+            <!-- 1. 今日课表细条 -->
+            <section class="ios-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span class="board-secondary-24">${escapeHtml(scheduleHeadingText)}</span>
+                  ${
+                    viewingDay !== realInfo.scheduleDayKey
+                      ? `<button id="jumpBackTodayScheduleBtn" type="button" class="ios-btn ios-btn-warn" style="padding:6px 12px;font-size:13px;">↩ 回到今天</button>`
+                      : ''
+                  }
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${['周一', '周二', '周三', '周四', '周五']
+                    .map(
+                      (d) => `<button type="button" data-pro-day="${d}" class="pro-day-btn ios-btn ${
+                        viewingDay === d ? 'ios-btn-primary' : 'ios-btn-ghost'
+                      }" style="padding:7px 14px;font-size:14px;">${d}</button>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;">
+                ${periods
+                  .map((subjName, idx) => {
+                    const isTemp = Boolean(todayOverrides[idx]);
+                    const slot = state.schedule.periodTimes?.[idx];
+                    return `
+                    <div style="background:var(--bg-card-subtle);border:1px solid ${isTemp ? 'var(--ios-orange)' : 'var(--border-hairline)'};border-radius:16px;padding:10px 12px;">
+                      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--text-muted);">
+                        <span>第${idx + 1}节</span>
+                        <span>${isTemp ? '临调' : slot ? slot.start : ''}</span>
+                      </div>
+                      <div style="font-size:20px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${escapeHtml(subjName)}
+                      </div>
+                    </div>
+                  `;
+                  })
+                  .join('')}
+              </div>
+
+              ${
+                isTeacherMode && !realInfo.isWeekend
+                  ? `
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-hairline);font-size:14px;">
+                  <span style="font-weight:800;color:var(--ios-orange);">🔄 今日临时调课：</span>
+                  <select id="tempSwapSlotSelect" class="ios-select" style="width:auto;padding:8px 12px;font-size:14px;">
+                    ${periods.map((s, idx) => `<option value="${idx}">第${idx + 1}节（${escapeHtml(s)}）</option>`).join('')}
+                  </select>
+                  <input id="tempSwapSubjInput" type="text" placeholder="临时改为（如：科学）" class="ios-input" style="width:170px;padding:8px 12px;font-size:14px;" />
+                  <button id="applyTempSwapBtn" type="button" class="ios-btn ios-btn-warn" style="padding:8px 14px;font-size:14px;">确认临调</button>
+                  ${
+                    Object.keys(todayOverrides).length > 0
+                      ? `<button id="clearTodayTempSwapBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:8px 12px;font-size:14px;">恢复原课表</button>`
+                      : ''
+                  }
+                </div>
+              `
+                  : ''
+              }
+            </section>
+
+            <!-- 2 & 3. 通知提醒栏 + 值日与正向表扬/小组积分 -->
+            <div class="bottom-two-col">
+              <!-- 通知提醒栏 -->
+              <section class="ios-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                  <span class="board-secondary-24" style="color:var(--ios-orange);">📢 班级通知提醒</span>
+                  <span style="font-size:14px;font-weight:700;color:var(--text-muted);">过期自动隐藏</span>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${
+                    activeNotices.length === 0
+                      ? `<div class="board-secondary-24" style="color:var(--text-muted);">当前暂无通知提醒</div>`
+                      : activeNotices
+                          .map(
+                            (nt) => `
+                        <div style="background:var(--bg-card-subtle);border:1px solid ${nt.pinned ? 'var(--ios-orange)' : 'var(--border-hairline)'};border-radius:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                          <div style="font-size:20px;font-weight:800;">
+                            ${nt.pinned ? `<span style="padding:2px 8px;border-radius:8px;font-size:14px;background:var(--ios-orange-soft);color:var(--ios-orange);margin-right:6px;">置顶</span>` : ''}
+                            <span>${escapeHtml(nt.title)}</span>
+                          </div>
+                          ${
+                            isTeacherMode
+                              ? `<button type="button" data-del-notice="${nt.id}" class="del-notice-btn ios-btn ios-btn-danger" style="padding:6px 12px;font-size:13px;">删除</button>`
+                              : ''
+                          }
+                        </div>
+                      `
+                          )
+                          .join('')
+                  }
+                </div>
+
+                ${
+                  isTeacherMode
+                    ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-hairline);">
+                    <input id="newNoticeTitleInput" type="text" placeholder="新通知（如：明天带水杯）" class="ios-input" style="flex:1;min-width:180px;font-size:14px;" />
+                    <input id="newNoticeDeadlineInput" type="date" value="${escapeHtml(todayStr())}" class="ios-input" style="width:auto;font-size:14px;" />
+                    <label style="display:flex;align-items:center;gap:4px;font-size:14px;font-weight:700;">
+                      <input id="newNoticePinCheck" type="checkbox" style="width:16px;height:16px;accent-color:var(--ios-orange);" />
+                      <span>置顶</span>
+                    </label>
+                    <button id="addNoticeBtn" type="button" class="ios-btn ios-btn-warn" style="padding:9px 14px;font-size:14px;">+ 发布</button>
+                  </div>
+                `
+                    : ''
+                }
+              </section>
+
+              <!-- 值日生、本周表扬榜（仅加分）与小组总分 -->
+              <section class="ios-card" style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span class="board-secondary-24">🧹 今日值日：${escapeHtml(todayDutyStudents.map((s) => s.name).join('、'))}</span>
+                  ${
+                    isTeacherMode
+                      ? `<button id="rotateDutyNextBtn" type="button" class="ios-btn ios-btn-secondary" style="padding:6px 12px;font-size:13px;">↻ 轮换值日</button>`
+                      : ''
+                  }
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  ${groupScores
+                    .map(
+                      (g, i) => `
+                    <span class="ios-pill" style="font-size:15px;">
+                      ${i === 0 ? '👑 ' : ''}${escapeHtml(g.group)}：${g.totalPoints} 分
+                    </span>
+                  `
+                    )
+                    .join('')}
+                </div>
+
+                <div>
+                  <div style="font-size:15px;font-weight:800;color:var(--ios-green);margin-bottom:6px;">🌟 本周表扬榜</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${
+                      positivePraises.length === 0
+                        ? `<div style="font-size:15px;color:var(--text-muted);">本周暂无表扬记录</div>`
+                        : positivePraises
+                            .map(
+                              (rec) => `
+                          <div style="background:var(--bg-card-subtle);border-radius:14px;padding:8px 12px;font-size:16px;font-weight:700;">
+                            👏 ${escapeHtml(rec.studentName)} <span style="color:var(--ios-green);">+${rec.delta}分</span> · ${escapeHtml(rec.reason)}
+                          </div>
+                        `
+                            )
+                            .join('')
+                    }
+                  </div>
+                </div>
+
+                ${
+                  isTeacherMode
+                    ? `
+                  <div style="padding-top:10px;border-top:1px solid var(--border-hairline);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                      <span style="font-size:15px;font-weight:800;">🎛 教师积分记录与撤销</span>
+                      <button id="undoLastPointBtn" type="button" ${!lastUndoable ? 'disabled' : ''} class="ios-btn ios-btn-warn" style="padding:6px 12px;font-size:13px;opacity:${lastUndoable ? '1' : '0.45'};">
+                        ↩ 撤销上一步
+                      </button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px;">
+                      <select id="teacherPtStudentSelect" class="ios-select" style="padding:8px 10px;font-size:14px;">
+                        ${state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}（${s.points}分）</option>`).join('')}
+                      </select>
+                      <select id="teacherPtDeltaSelect" class="ios-select" style="padding:8px 10px;font-size:14px;">
+                        <option value="2">+2 分（表扬）</option>
+                        <option value="1">+1 分（表扬）</option>
+                        <option value="3">+3 分（榜样）</option>
+                        <option value="-1">-1 分（提醒）</option>
+                        <option value="-2">-2 分（扣分）</option>
+                      </select>
+                      <button id="teacherSubmitPointBtn" type="button" class="ios-btn ios-btn-success" style="padding:8px 14px;font-size:14px;">记录</button>
+                    </div>
+                    <input id="teacherPtReasonInput" type="text" placeholder="填写加减分原因（必填）" class="ios-input" style="padding:8px 12px;font-size:14px;" />
+                  </div>
+                `
+                    : ''
+                }
+              </section>
+            </div>
+          </div>
+        `;
+
+        bindCommonBoardEvents(hwRec, activeDate);
+      }
+
+      function bindCommonBoardEvents(hwRec, activeDate) {
+        const realInfo = getRealTodayInfo();
+
+        document.querySelectorAll('.pro-day-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.schedule.activeDay = btn.getAttribute('data-pro-day');
+            if (state.schedule.activeDay !== realInfo.scheduleDayKey) {
+              scheduleAutoReturnToToday();
+            } else if (manualScheduleResetTimer) {
+              clearTimeout(manualScheduleResetTimer);
+            }
+            renderMain();
+          });
+        });
+
+        document.getElementById('jumpBackTodayScheduleBtn')?.addEventListener('click', () => {
+          state.schedule.activeDay = realInfo.scheduleDayKey;
+          if (manualScheduleResetTimer) clearTimeout(manualScheduleResetTimer);
+          renderMain();
+        });
+
+        document.getElementById('applyTempSwapBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          const slotIdx = Number(document.getElementById('tempSwapSlotSelect')?.value);
+          const newSubj = (document.getElementById('tempSwapSubjInput')?.value || '').trim();
+          if (!newSubj) {
+            showToast('请输入临时替换的课程名称', 'warn');
+            return;
+          }
+          if (!state.tempScheduleOverrides) state.tempScheduleOverrides = {};
+          if (!state.tempScheduleOverrides[realInfo.dateStr]) state.tempScheduleOverrides[realInfo.dateStr] = {};
+          state.tempScheduleOverrides[realInfo.dateStr][slotIdx] = newSubj;
+          saveState();
+          renderMain();
+          showToast(`今日第${slotIdx + 1}节已临时调为「${newSubj}」`, 'success');
+        });
+
+        document.getElementById('mobileApplyTempSubjBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          const slotIdx = Number(document.getElementById('mobileTempSlotSelect')?.value);
+          const newSubj = (document.getElementById('mobileTempSubjInput')?.value || '').trim();
+          if (!newSubj) {
+            showToast('请输入临时替换的课程名称', 'warn');
+            return;
+          }
+          if (!state.tempScheduleOverrides) state.tempScheduleOverrides = {};
+          if (!state.tempScheduleOverrides[realInfo.dateStr]) state.tempScheduleOverrides[realInfo.dateStr] = {};
+          state.tempScheduleOverrides[realInfo.dateStr][slotIdx] = newSubj;
+          saveState();
+          renderMain();
+          showToast(`今日第${slotIdx + 1}节已临时调为「${newSubj}」`, 'success');
+        });
+
+        document.getElementById('clearTodayTempSwapBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          if (state.tempScheduleOverrides) delete state.tempScheduleOverrides[realInfo.dateStr];
+          saveState();
+          renderMain();
+          showToast('已恢复今日原课表');
+        });
+
+        const handleAddNotice = (titleId, deadlineId, pinId) => {
+          if (!isTeacherMode) return;
+          const title = (document.getElementById(titleId)?.value || '').trim();
+          const deadline = document.getElementById(deadlineId)?.value || todayStr();
+          const pinned = Boolean(document.getElementById(pinId)?.checked);
+          if (!title) {
+            showToast('请输入通知内容', 'warn');
+            return;
+          }
+          state.classNotices.unshift({
+            id: `nt-${Date.now()}`,
+            title,
+            deadline,
+            pinned,
+            sender: '班主任',
+            time: formatNow(),
+          });
+          saveState();
+          renderMain();
+          showToast('通知已发布', 'success');
+        };
+
+        document.getElementById('addNoticeBtn')?.addEventListener('click', () => {
+          handleAddNotice('newNoticeTitleInput', 'newNoticeDeadlineInput', 'newNoticePinCheck');
+        });
+        document.getElementById('mobileAddNoticeBtn')?.addEventListener('click', () => {
+          handleAddNotice('mobileNoticeTitleInput', 'mobileNoticeDeadlineInput', 'mobileNoticePinCheck');
+        });
+
+        document.querySelectorAll('.del-notice-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isTeacherMode) return;
+            const id = btn.getAttribute('data-del-notice');
+            state.classNotices = state.classNotices.filter((n) => n.id !== id);
+            saveState();
+            renderMain();
+          });
+        });
+
+        document.getElementById('hwDatePicker')?.addEventListener('change', (e) => {
+          const val = e.target.value;
+          if (!val) return;
+          if (!isTeacherMode && !state.homeworkByDate[val]) {
+            showToast('大屏只读模式下仅可查看已有日期作业', 'warn');
+            renderMain();
+            return;
+          }
+          ensureHomeworkDateRecord(val);
+          state.activeHomeworkDate = val;
+          if (isTeacherMode) saveState();
+          renderMain();
+        });
+
+        document.getElementById('createTomorrowHwBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          const d = new Date();
+          d.setDate(d.getDate() + 1);
+          const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          ensureHomeworkDateRecord(tomorrow);
+          state.activeHomeworkDate = tomorrow;
+          saveState();
+          renderMain();
+          showToast(`已创建 ${tomorrow} 作业`, 'success');
+        });
+
+        document.querySelectorAll('.hw-subj-textarea').forEach((ta) => {
+          ta.addEventListener('input', (e) => {
+            if (!isTeacherMode) return;
+            const subj = ta.getAttribute('data-hw-subj');
+            hwRec.subjects[subj] = e.target.value;
+            hwRec.updatedAt = formatNow();
+            saveState();
+          });
+        });
+
+        document.getElementById('addHwSubjectBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          const inp = document.getElementById('newHwSubjectInput');
+          const name = (inp?.value || '').trim();
+          if (!name) return;
+          hwRec.subjects[name] = '';
+          inp.value = '';
+          saveState();
+          renderMain();
+        });
+
+        document.querySelectorAll('.del-hw-subj-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isTeacherMode) return;
+            const subj = btn.getAttribute('data-del-hw-subj');
+            delete hwRec.subjects[subj];
+            saveState();
+            renderMain();
+          });
+        });
+
+        const groupSize = Math.max(1, Math.ceil(state.students.length / 4));
+        document.getElementById('rotateDutyNextBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          state.dutyRotationIndex = ((Number(state.dutyRotationIndex) || 0) + groupSize) % Math.max(1, state.students.length);
+          saveState();
+          renderMain();
+        });
+
+        const handlePointSubmit = (stuIdEl, deltaEl, reasonEl) => {
+          if (!isTeacherMode) return;
+          const stuId = document.getElementById(stuIdEl)?.value;
+          const delta = Number(document.getElementById(deltaEl)?.value);
+          const reason = (document.getElementById(reasonEl)?.value || '').trim();
+          if (!reason) {
+            showToast('请填写加减分原因', 'warn');
+            return;
+          }
+          adjustStudentPointsWithReason(stuId, delta, reason);
+          renderMain();
+          showToast('已记录积分', 'success');
+        };
+
+        document.getElementById('teacherSubmitPointBtn')?.addEventListener('click', () => {
+          handlePointSubmit('teacherPtStudentSelect', 'teacherPtDeltaSelect', 'teacherPtReasonInput');
+        });
+        document.getElementById('mobileSubmitPointBtn')?.addEventListener('click', () => {
+          handlePointSubmit('mobilePtStudentSelect', 'mobilePtDeltaSelect', 'mobilePtReasonInput');
+        });
+
+        document.getElementById('undoLastPointBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          if (undoLastPointRecord()) renderMain();
+        });
+        document.getElementById('mobileUndoPointBtn')?.addEventListener('click', () => {
+          if (!isTeacherMode) return;
+          if (undoLastPointRecord()) renderMain();
+        });
+      }
+
+      function renderGrowthTab(main) {
+        const activeStu = state.students.find((s) => s.id === selectedGrowthStudentId) || state.students[0];
+        const pet = activeStu ? getPetInfo(activeStu.points) : getPetInfo(0);
+        const groupScores = computeGroupScores();
+
+        main.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start;">
+            <section class="ios-card">
+              <h2 style="margin:0 0 12px;font-size:20px;font-weight:800;">🛡️ 小组积分与学生宠物</h2>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                ${groupScores.map((g, i) => `<span class="ios-pill">${i === 0 ? '👑 ' : ''}${escapeHtml(g.group)}：${g.totalPoints} 分</span>`).join('')}
+              </div>
+              <div class="ios-grouped-list">
+                ${state.students
+                  .map((stu) => {
+                    const p = getPetInfo(stu.points);
+                    return `
+                    <button type="button" data-select-stu="${stu.id}" class="select-growth-stu-btn ios-grouped-item" style="width:100%;background:${
+                      activeStu?.id === stu.id ? 'var(--ios-blue-soft)' : 'transparent'
+                    };border-left:none;border-right:none;border-top:none;cursor:pointer;text-align:left;">
+                      <span style="font-size:17px;font-weight:800;">${p.emoji} ${escapeHtml(stu.name)} · ${escapeHtml(p.stageName)}</span>
+                      <span style="font-size:15px;font-weight:800;color:var(--ios-orange);">${isTeacherMode ? `${stu.points} 分` : `★ ${stu.stars} 次表扬`}</span>
+                    </button>
+                  `;
+                  })
+                  .join('')}
+              </div>
+            </section>
+
+            <section class="ios-card">
+              ${
+                activeStu
+                  ? `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+                  <h2 style="margin:0;font-size:20px;font-weight:800;">📘 ${escapeHtml(activeStu.name)} · 成长档案</h2>
+                  ${
+                    isTeacherMode
+                      ? `<button id="openTermRecapManualBtn" type="button" class="ios-btn ios-btn-warn" style="padding:8px 14px;font-size:14px;">🎓 学期回顾</button>`
+                      : ''
+                  }
+                </div>
+                <div style="background:var(--bg-card-subtle);border-radius:20px;padding:18px;display:flex;align-items:center;gap:16px;margin-bottom:14px;">
+                  <div style="font-size:52px;">${pet.emoji}</div>
+                  <div style="flex:1;">
+                    <div style="font-size:20px;font-weight:900;">${escapeHtml(pet.stageName)}（${pet.progress}%）</div>
+                    <div style="font-size:15px;color:var(--text-secondary);margin-top:4px;">${escapeHtml(pet.desc)}</div>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div style="background:var(--bg-card-subtle);border-radius:18px;padding:16px;text-align:center;">
+                    <div style="font-size:14px;color:var(--text-muted);">获得表扬</div>
+                    <div class="tabular-nums" style="font-size:28px;font-weight:900;color:var(--ios-orange);margin-top:4px;">${activeStu.stars} 次</div>
+                  </div>
+                  <div style="background:var(--bg-card-subtle);border-radius:18px;padding:16px;text-align:center;">
+                    <div style="font-size:14px;color:var(--text-muted);">值日出勤</div>
+                    <div class="tabular-nums" style="font-size:28px;font-weight:900;color:var(--ios-green);margin-top:4px;">${activeStu.dutyCount} 次</div>
+                  </div>
+                </div>
+              `
+                  : ''
+              }
+            </section>
+          </div>
+        `;
+
+        document.querySelectorAll('.select-growth-stu-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedGrowthStudentId = btn.getAttribute('data-select-stu');
+            renderMain();
+          });
+        });
+        document.getElementById('openTermRecapManualBtn')?.addEventListener('click', openTermRecapModal);
+      }
+
+      function renderReportTab(main) {
+        const totalHwDays = Object.keys(state.homeworkByDate).length;
+        const totalDuty = state.students.reduce((acc, s) => acc + (Number(s.dutyCount) || 0), 0);
+        const totalStars = state.students.reduce((acc, s) => acc + (Number(s.stars) || 0), 0);
+        const groupScores = computeGroupScores();
+
+        main.innerHTML = `
+          <div class="ios-card" style="max-width:980px;margin:0 auto;width:100%;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+              <div>
+                <h2 style="margin:0;font-size:24px;font-weight:900;">${escapeHtml(state.className)} · 班级成长报告</h2>
+                <div style="font-size:15px;color:var(--text-muted);margin-top:4px;">${escapeHtml(state.termName)}</div>
+              </div>
+              <button id="printReportPdfBtn" type="button" class="ios-btn ios-btn-primary no-print">🖨️ 打印 / 导出</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;">
+              <div style="background:var(--bg-card-subtle);border-radius:18px;padding:16px;text-align:center;">
+                <div style="font-size:14px;color:var(--text-muted);">归档作业天数</div>
+                <div style="font-size:28px;font-weight:900;color:var(--ios-blue);margin-top:4px;">${totalHwDays} 天</div>
+              </div>
+              <div style="background:var(--bg-card-subtle);border-radius:18px;padding:16px;text-align:center;">
+                <div style="font-size:14px;color:var(--text-muted);">值日出勤总人次</div>
+                <div style="font-size:28px;font-weight:900;color:var(--ios-green);margin-top:4px;">${totalDuty} 人次</div>
+              </div>
+              <div style="background:var(--bg-card-subtle);border-radius:18px;padding:16px;text-align:center;">
+                <div style="font-size:14px;color:var(--text-muted);">累计表扬次数</div>
+                <div style="font-size:28px;font-weight:900;color:var(--ios-orange);margin-top:4px;">${totalStars} 次</div>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              ${groupScores.map((g, i) => `<span class="ios-pill" style="font-size:16px;">${i === 0 ? '👑 ' : ''}${escapeHtml(g.group)}：${g.totalPoints} 分</span>`).join('')}
+            </div>
+          </div>
+        `;
+        document.getElementById('printReportPdfBtn')?.addEventListener('click', () => window.print());
+      }
+
+      function renderImportTab(main) {
+        if (!isTeacherMode) {
+          switchTab('board');
+          return;
+        }
+        main.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start;">
+            <section class="ios-card">
+              <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;">📅 导入每周固定课表（CSV / TXT）</h2>
+              <p style="margin:0 0 12px;font-size:14px;color:var(--text-muted);">本地解析，格式如：周一,语文,数学,英语...</p>
+              <label class="ios-btn ios-btn-secondary" style="width:100%;padding:16px;border-style:dashed;cursor:pointer;">
+                <span>📄 选择课表文件</span>
+                <input id="csvScheduleInput" type="file" accept=".csv,.txt" class="hidden" />
+              </label>
+              ${
+                previewScheduleDraft
+                  ? `
+                <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+                  ${Object.keys(previewScheduleDraft)
+                    .map(
+                      (day) => `
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <span style="width:42px;font-weight:800;">${day}</span>
+                      <input type="text" data-draft-day="${day}" value="${escapeHtml(previewScheduleDraft[day].join('，'))}" class="draft-day-input ios-input" />
+                    </div>
+                  `
+                    )
+                    .join('')}
+                  <button id="confirmSaveDraftScheduleBtn" type="button" class="ios-btn ios-btn-primary" style="margin-top:6px;">保存固定课表</button>
+                </div>
+              `
+                  : ''
+              }
+            </section>
+
+            <section class="ios-card">
+              <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;">👥 导入学生名单</h2>
+              <p style="margin:0 0 12px;font-size:14px;color:var(--text-muted);">每行一个姓名，自动分配小组与邀请码</p>
+              <textarea id="pasteRosterTextarea" rows="5" placeholder="陈思远&#10;林若溪&#10;王浩然" class="ios-textarea" style="margin-bottom:12px;"></textarea>
+              <button id="importRosterBtn" type="button" class="ios-btn ios-btn-success" style="width:100%;">⚡ 导入名单</button>
+            </section>
+          </div>
+        `;
+
+        document.getElementById('csvScheduleInput')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+            const draft = { ...state.schedule.days };
+            lines.forEach((line) => {
+              const parts = line.split(/[,，\t]/).map((s) => s.trim()).filter(Boolean);
+              if (parts.length >= 2 && draft[parts[0]]) draft[parts[0]] = parts.slice(1);
+            });
+            previewScheduleDraft = draft;
+            renderMain();
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+
+        document.getElementById('confirmSaveDraftScheduleBtn')?.addEventListener('click', () => {
+          document.querySelectorAll('.draft-day-input').forEach((inp) => {
+            const day = inp.getAttribute('data-draft-day');
+            const arr = inp.value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+            if (arr.length) previewScheduleDraft[day] = arr;
+          });
+          state.schedule.days = previewScheduleDraft;
+          previewScheduleDraft = null;
+          saveState();
+          renderMain();
+          showToast('固定课表已保存', 'success');
+        });
+
+        document.getElementById('importRosterBtn')?.addEventListener('click', () => {
+          const raw = (document.getElementById('pasteRosterTextarea')?.value || '').trim();
+          const names = raw.split(/\r?\n|,|，/).map((s) => s.trim()).filter(Boolean);
+          if (!names.length) return;
+          const groups = ['第一组', '第二组', '第三组', '第四组'];
+          state.students = names.map((nm, idx) => ({
+            id: `stu-${Date.now()}-${idx}`,
+            name: nm,
+            group: groups[idx % groups.length],
+            points: 10,
+            stars: 1,
+            dutyCount: 1,
+            inviteCode: `${state.roomId}-${101 + idx}`,
+            parentEnabled: true,
+            pointHistory: [{ date: todayStr().slice(5), points: 10 }],
+          }));
+          selectedGrowthStudentId = state.students[0].id;
+          saveState();
+          renderMain();
+          showToast(`已导入 ${names.length} 名学生`, 'success');
+        });
+      }
+
+      function renderFamilyTab(main) {
+        const baseUrl = window.location.href.split('?')[0];
+        const parentPortalUrl = `${baseUrl}?portal=parent&room=${encodeURIComponent(state.roomId)}`;
+        const studentPortalUrl = `${baseUrl}?portal=student&room=${encodeURIComponent(state.roomId)}`;
+
+        main.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start;">
+            <section class="ios-card">
+              <h2 style="margin:0 0 12px;font-size:20px;font-weight:800;">📱 家长与学生只读入口</h2>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <a href="${escapeHtml(parentPortalUrl)}" target="_blank" class="ios-btn ios-btn-success">↗ 打开家长端</a>
+                <a href="${escapeHtml(studentPortalUrl)}" target="_blank" class="ios-btn ios-btn-primary">↗ 打开学生端</a>
+              </div>
+            </section>
+
+            <section class="ios-card">
+              <h2 style="margin:0 0 12px;font-size:20px;font-weight:800;">🔐 家长邀请码权限</h2>
+              <div class="ios-grouped-list">
+                ${state.students
+                  .map(
+                    (stu) => `
+                  <div class="ios-grouped-item">
+                    <div>
+                      <span style="font-weight:800;">${escapeHtml(stu.name)}</span>
+                      <span class="ios-pill" style="font-size:13px;padding:3px 9px;margin-left:6px;">${escapeHtml(stu.inviteCode)}</span>
+                    </div>
+                    ${
+                      isTeacherMode
+                        ? `<button type="button" data-toggle-parent="${stu.id}" class="toggle-parent-btn ios-btn ios-btn-secondary" style="padding:6px 12px;font-size:13px;">${stu.parentEnabled ? '关闭' : '开启'}</button>`
+                        : `<span style="font-size:13px;font-weight:700;color:${stu.parentEnabled ? 'var(--ios-green)' : 'var(--ios-red)'};">${stu.parentEnabled ? '已开启' : '已关闭'}</span>`
+                    }
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </section>
+          </div>
+        `;
+
+        document.querySelectorAll('.toggle-parent-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isTeacherMode) return;
+            const stu = state.students.find((s) => s.id === btn.getAttribute('data-toggle-parent'));
+            if (!stu) return;
+            stu.parentEnabled = !stu.parentEnabled;
+            saveState();
+            renderMain();
+          });
+        });
+      }
+
+      function renderPortalView() {
+        document.getElementById('teacherWorkspace')?.classList.add('hidden');
+        document.getElementById('floatingTeacherLockBtn')?.classList.add('hidden');
+        const box = document.getElementById('portalViewContainer');
+        if (!box) return;
+        box.classList.remove('hidden');
+
+        const activeDate = state.activeHomeworkDate || todayStr();
+        const hwRec = ensureHomeworkDateRecord(activeDate);
+        const activeNotices = getActiveClassNotices();
+
+        if (portalMode === 'student') {
+          const stu = state.students.find((s) => s.id === parentSelectedStudentId) || state.students[0];
+          const pet = stu ? getPetInfo(stu.points) : getPetInfo(0);
+          box.innerHTML = `
+            <div class="ios-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <h1 style="margin:0;font-size:22px;font-weight:900;">🎒 ${escapeHtml(state.className)} · 学生端</h1>
+                <a href="${window.location.href.split('?')[0]}" class="ios-btn ios-btn-ghost">返回</a>
+              </div>
+              <select id="portalStudentSelect" class="ios-select" style="margin-bottom:14px;">
+                ${state.students.map((s) => `<option value="${s.id}" ${s.id === stu?.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+              </select>
+              ${
+                stu
+                  ? `<div style="background:var(--bg-card-subtle);border-radius:20px;padding:20px;text-align:center;">
+                      <div style="font-size:56px;">${pet.emoji}</div>
+                      <div style="font-size:20px;font-weight:900;margin-top:6px;">${escapeHtml(stu.name)} · ${escapeHtml(pet.stageName)}</div>
+                      <div style="font-size:15px;color:var(--text-secondary);margin-top:4px;">获表扬 ${stu.stars} 次 · 值日 ${stu.dutyCount} 次</div>
+                    </div>`
+                  : ''
+              }
+            </div>
+          `;
+          document.getElementById('portalStudentSelect')?.addEventListener('change', (e) => {
+            parentSelectedStudentId = e.target.value;
+            renderPortalView();
+          });
+          return;
+        }
+
+        const matchedStu = state.students.find((s) => s.inviteCode.trim().toUpperCase() === parentInviteInput.trim().toUpperCase());
+        box.innerHTML = `
+          <div class="ios-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <h1 style="margin:0;font-size:22px;font-weight:900;">👨‍👩‍👧 ${escapeHtml(state.className)} · 家长端</h1>
+              <a href="${window.location.href.split('?')[0]}" class="ios-btn ios-btn-ghost">返回</a>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+              <input id="parentCodeVerifyInput" type="text" value="${escapeHtml(parentInviteInput)}" placeholder="输入邀请码（如 305-101）" class="ios-input" />
+              <button id="parentCodeVerifyBtn" type="button" class="ios-btn ios-btn-success">验证</button>
+            </div>
+            ${
+              !matchedStu
+                ? `<div style="color:var(--text-muted);font-size:15px;">请输入老师发放的邀请码（示例：305-101）。</div>`
+                : !matchedStu.parentEnabled
+                ? `<div style="color:var(--ios-red);font-weight:700;">该邀请码已暂停访问。</div>`
+                : `
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div style="font-weight:800;color:var(--ios-green);">已绑定：${escapeHtml(matchedStu.name)}</div>
+                ${Object.keys(hwRec.subjects)
+                  .map(
+                    (subj) => `
+                  <div style="background:var(--bg-card-subtle);border-radius:16px;padding:12px 14px;">
+                    <div style="font-weight:800;color:var(--ios-blue);">${escapeHtml(subj)}</div>
+                    <div style="font-size:17px;font-weight:700;white-space:pre-line;margin-top:4px;">${escapeHtml(hwRec.subjects[subj] || '今日暂无作业')}</div>
+                  </div>
+                `
+                  )
+                  .join('')}
+                ${activeNotices
+                  .map(
+                    (nt) => `
+                  <div style="background:var(--bg-card-subtle);border-radius:16px;padding:12px 14px;font-weight:700;">
+                    📢 ${nt.pinned ? '[置顶] ' : ''}${escapeHtml(nt.title)}
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            `
+            }
+          </div>
+        `;
+        document.getElementById('parentCodeVerifyBtn')?.addEventListener('click', () => {
+          parentInviteInput = (document.getElementById('parentCodeVerifyInput')?.value || '').trim();
+          renderPortalView();
+        });
+      }
+
+      function openTermRecapModal() {
+        const modal = document.getElementById('termRecapModal');
+        const body = document.getElementById('termRecapBody');
+        if (!modal || !body) return;
+        const totalStars = state.students.reduce((a, b) => a + (Number(b.stars) || 0), 0);
+        body.innerHTML = `
+          <h2 style="margin:0 0 8px;font-size:22px;font-weight:900;">${escapeHtml(state.className)} · ${escapeHtml(state.termName)}</h2>
+          <p style="margin:0;font-size:16px;line-height:1.5;color:var(--text-secondary);">
+            本学期全班累计收获 <strong>${totalStars}</strong> 次表扬，归档 <strong>${Object.keys(state.homeworkByDate).length}</strong> 天学习记录。
+          </p>
+        `;
+        modal.classList.remove('hidden');
+      }
+
+      function exportWholeClassExcel() {
+        if (!isTeacherMode) return;
+        const rows = [
+          ['姓名', '小组', '累计积分', '获表扬次数', '值日次数', '邀请码'],
+          ...state.students.map((s) => [s.name, s.group, s.points, s.stars, s.dutyCount, s.inviteCode]),
+        ];
+        const csvContent = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.className}_班级数据_${todayStr()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已导出表格文件', 'success');
+      }
+
+      function applyResponsiveNavLayout() {
+        const isMobile = window.innerWidth < 768;
+        document.querySelectorAll('.mobile-hide-nav, .mobile-hide-label').forEach((el) => {
+          el.style.display = isMobile ? 'none' : '';
+        });
+        document.querySelectorAll('.mobile-only-remote, .mobile-more-item').forEach((el) => {
+          el.style.display = isMobile ? 'flex' : 'none';
+        });
+        const clockEl = document.getElementById('headerClockPill');
+        if (clockEl) clockEl.style.display = window.innerWidth >= 1024 ? 'inline-flex' : 'none';
+      }
+
+      function renderMain() {
+        applyResponsiveNavLayout();
+        updateModeUI();
+        const main = document.getElementById('appMain');
+        if (!main) return;
+        if (currentTab === 'growth') renderGrowthTab(main);
+        else if (currentTab === 'report') renderReportTab(main);
+        else if (currentTab === 'import') renderImportTab(main);
+        else if (currentTab === 'family') renderFamilyTab(main);
+        else renderBoardTab(main);
+      }
+
+      function bindGlobalEvents() {
+        ['click', 'keydown', 'input', 'touchstart'].forEach((evt) => {
+          document.addEventListener(evt, touchTeacherActivity, { passive: true });
+        });
+
+        document.getElementById('stayTeacherModeBtn')?.addEventListener('click', () => {
+          touchTeacherActivity();
+          showToast('已重置教师模式计时');
+        });
+
+        document.getElementById('cycleThemeBtn')?.addEventListener('click', cycleThemePref);
+
+        document.getElementById('headerClassNameInput')?.addEventListener('input', (e) => {
+          if (!isTeacherMode) return;
+          state.className = e.target.value;
+          saveState();
+        });
+
+        document.getElementById('floatingTeacherLockBtn')?.addEventListener('click', () => {
+          if (isTeacherMode) exitTeacherMode();
+          else openTeacherPinModal(false);
+        });
+
+        document.getElementById('lockTeacherModeFromMenuBtn')?.addEventListener('click', () => {
+          document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+          exitTeacherMode();
+        });
+
+        document.getElementById('closePinModalBtn')?.addEventListener('click', () => {
+          document.getElementById('teacherPinModal')?.classList.add('hidden');
+        });
+
+        document.getElementById('submitTeacherPinBtn')?.addEventListener('click', () => {
+          const modal = document.getElementById('teacherPinModal');
+          const mode = modal?.dataset.mode || 'verify';
+          const pin = (document.getElementById('teacherPinInput')?.value || '').trim();
+          const confirmPin = (document.getElementById('teacherPinConfirmInput')?.value || '').trim();
+
+          if (pin.length < 4 || pin.length > 6) {
+            showToast('请输入 4～6 位教师口令', 'warn');
+            return;
+          }
+          if (mode === 'setup') {
+            if (pin !== confirmPin) {
+              showToast('两次输入的口令不一致', 'warn');
+              return;
+            }
+            setLocalTeacherPin(pin);
+            modal.classList.add('hidden');
+            enterTeacherMode();
+          } else {
+            if (pin === getLocalTeacherPin()) {
+              modal.classList.add('hidden');
+              enterTeacherMode();
+            } else {
+              showToast('口令错误，请重试', 'warn');
+            }
+          }
+        });
+
+        document.getElementById('teacherPinInput')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') document.getElementById('submitTeacherPinBtn')?.click();
+        });
+        document.getElementById('teacherPinConfirmInput')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') document.getElementById('submitTeacherPinBtn')?.click();
+        });
+
+        document.getElementById('forgotPinResetBtn')?.addEventListener('click', () => {
+          document.getElementById('forgotPinConfirmBox')?.classList.remove('hidden');
+        });
+        document.getElementById('cancelResetPinBtn')?.addEventListener('click', () => {
+          document.getElementById('forgotPinConfirmBox')?.classList.add('hidden');
+        });
+        document.getElementById('confirmResetPinBtn')?.addEventListener('click', () => {
+          clearLocalTeacherPin();
+          openTeacherPinModal(true);
+          showToast('已清除本机口令，请重新设置', 'info');
+        });
+
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-nav');
+            if (target) switchTab(target);
+          });
+        });
+
+        document.getElementById('moreMenuToggleBtn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          document.getElementById('moreMenuDropdown')?.classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => {
+          document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+        });
+
+        document.getElementById('toastCloseBtn')?.addEventListener('click', () => {
+          document.getElementById('globalToast')?.classList.add('hidden');
+        });
+
+        // 学生/大屏一键关闭遥控闪烁提醒
+        document.getElementById('dismissRemotePushBtn')?.addEventListener('click', dismissRemoteBlinkAlert);
+
+        // 监考大屏与手机遥控
+        const formatExamClock = (sec) => {
+          const s = Math.max(0, Math.floor(sec));
+          return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        };
+        const syncExamUI = () => {
+          const disp = document.getElementById('examCountdownText');
+          const btn = document.getElementById('examStartPauseBtn');
+          const cls = document.getElementById('examScreenClassLabel');
+          if (disp) disp.textContent = formatExamClock(examSecondsLeft);
+          if (btn) btn.textContent = examRunning ? '❚❚ 暂停计时' : '▶ 开始计时';
+          if (cls) cls.textContent = `${state.className || '班级'} · 房间 ${state.roomId}`;
+        };
+
+        document.getElementById('proOpenExamScreenBtn')?.addEventListener('click', () => {
+          document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+          syncExamUI();
+          const ov = document.getElementById('proExamScreenOverlay');
+          ov?.classList.remove('hidden');
+          ov?.style.setProperty('display', 'flex');
+        });
+        document.getElementById('closeExamScreenBtn')?.addEventListener('click', () => {
+          examRunning = false;
+          document.getElementById('proExamScreenOverlay')?.classList.add('hidden');
+        });
+        document.querySelectorAll('.exam-preset-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            examRunning = false;
+            examInitialSeconds = Number(b.getAttribute('data-exam-sec')) || 2700;
+            examSecondsLeft = examInitialSeconds;
+            syncExamUI();
+          });
+        });
+        document.getElementById('examStartPauseBtn')?.addEventListener('click', () => {
+          if (!examRunning && examSecondsLeft <= 0) examSecondsLeft = examInitialSeconds;
+          examRunning = !examRunning;
+          syncExamUI();
+        });
+        document.getElementById('examResetBtn')?.addEventListener('click', () => {
+          examRunning = false;
+          examSecondsLeft = examInitialSeconds;
+          syncExamUI();
+        });
+        document.getElementById('examSpeakBtn')?.addEventListener('click', () => {
+          const notice = document.getElementById('examNoticeText')?.textContent || '';
+          const mins = Math.floor(examSecondsLeft / 60);
+          const secs = examSecondsLeft % 60;
+          speakWithSelectedVoice(`剩余时间${mins > 0 ? `${mins}分` : ''}${secs}秒。${notice}`, '', 1.0);
+          showToast('已开始语音播报', 'success');
+        });
+
+        const openRemoteModal = () => {
+          const shareInput = document.getElementById('proRemoteShareUrl');
+          if (shareInput) {
+            const loc = window.location;
+            const isBlobOrFile = loc.protocol === 'blob:' || loc.protocol === 'file:';
+            const base = isBlobOrFile ? 'https://hanziyu761-rgb.github.io/banwudaping/' : loc.href.split('?')[0];
+            shareInput.value = `${base}?room=${encodeURIComponent(state.roomId || '305')}`;
+          }
+          const m = document.getElementById('proRemoteModal');
+          m?.classList.remove('hidden');
+          m?.style.setProperty('display', 'flex');
+        };
+
+        document.getElementById('proOpenRemoteBtn')?.addEventListener('click', openRemoteModal);
+        document.getElementById('mobileQuickRemoteBtn')?.addEventListener('click', openRemoteModal);
+        document.getElementById('closeProRemoteModalBtn')?.addEventListener('click', () => {
+          document.getElementById('proRemoteModal')?.classList.add('hidden');
+        });
+
+        document.getElementById('copyProRemoteUrlBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('proRemoteShareUrl');
+          if (!inp) return;
+          inp.select();
+          document.execCommand('copy');
+          showToast('已复制手机遥控链接', 'success');
+        });
+
+        // 推送文字：大屏闪烁提醒 + 可关闭
+        document.getElementById('proSendRemoteShoutBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('proRemoteShoutInput');
+          const txt = (inp?.value || '').trim();
+          if (!txt) return;
+          const shoutId = `sh-${Date.now()}`;
+          lastAlertShoutId = shoutId;
+          state.latestShout = {
+            id: shoutId,
+            text: txt,
+            sender: '老师',
+            timeStr: formatNow(),
+          };
+          saveState();
+          triggerRemoteBlinkAlert({
+            badge: '📣 手机遥控文字提醒',
+            message: txt,
+            meta: `老师 · ${state.latestShout.timeStr}`,
+          });
+          if (inp) inp.value = '';
+          showToast('已推送至大屏并开启闪烁提醒', 'success');
+        });
+
+        // 推送语音音色播报：大屏闪烁提醒 + 朗读 + 可关闭
+        populateVoiceSelectOptions();
+        if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = populateVoiceSelectOptions;
+        }
+        document.getElementById('proVoiceRateInput')?.addEventListener('input', (e) => {
+          const lbl = document.getElementById('proVoiceRateLabel');
+          if (lbl) lbl.textContent = `${Number(e.target.value || 1).toFixed(1)}x`;
+        });
+        document.getElementById('proSendVoiceBroadcastBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('proVoiceBroadcastInput');
+          const text = (inp?.value || '').trim();
+          if (!text) {
+            showToast('请先输入播报文字', 'warn');
+            return;
+          }
+          const voiceName = document.getElementById('proVoiceSelect')?.value || '';
+          const rate = Number(document.getElementById('proVoiceRateInput')?.value || 1.0);
+          const ttsId = `tts-${Date.now()}`;
+          lastAlertTtsId = ttsId;
+          state.latestTtsCommand = {
+            id: ttsId,
+            text,
+            voiceName,
+            rate,
+            sender: '老师',
+            timeStr: formatNow(),
+          };
+          saveState();
+          triggerRemoteBlinkAlert({
+            badge: '🔊 手机遥控语音播报',
+            message: text,
+            meta: `老师 · ${state.latestTtsCommand.timeStr}`,
+          });
+          speakWithSelectedVoice(text, voiceName, rate);
+          if (inp) inp.value = '';
+          showToast('已推送语音播报至大屏', 'success');
+        });
+
+        // 推送老师原声：大屏闪烁提醒 + 播放 + 可关闭
+        const startRecBtn = document.getElementById('proStartRecordBtn');
+        const stopRecBtn = document.getElementById('proStopRecordBtn');
+        const pushAudioBtn = document.getElementById('proPushAudioBtn');
+        const recStatus = document.getElementById('proRecordStatusText');
+        const previewAudio = document.getElementById('proRecordedPreviewAudio');
+
+        startRecBtn?.addEventListener('click', async () => {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showToast('当前浏览器不支持录音', 'warn');
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            proRecordedChunks = [];
+            proMediaRecorder = new MediaRecorder(stream);
+            proMediaRecorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) proRecordedChunks.push(ev.data);
+            };
+            proMediaRecorder.onstop = () => {
+              stream.getTracks().forEach((t) => t.stop());
+              const blob = new Blob(proRecordedChunks, { type: proMediaRecorder.mimeType || 'audio/webm' });
+              const reader = new FileReader();
+              reader.onload = () => {
+                proRecordedDataUrl = String(reader.result || '');
+                if (previewAudio) {
+                  previewAudio.src = proRecordedDataUrl;
+                  previewAudio.classList.remove('hidden');
+                }
+                if (pushAudioBtn) {
+                  pushAudioBtn.disabled = !proRecordedDataUrl;
+                  pushAudioBtn.style.opacity = proRecordedDataUrl ? '1' : '0.5';
+                }
+                if (recStatus) recStatus.textContent = '录音已就绪';
+              };
+              reader.readAsDataURL(blob);
+            };
+            proMediaRecorder.start();
+            if (startRecBtn) {
+              startRecBtn.disabled = true;
+              startRecBtn.style.opacity = '0.5';
+            }
+            if (stopRecBtn) {
+              stopRecBtn.disabled = false;
+              stopRecBtn.style.opacity = '1';
+            }
+            if (recStatus) recStatus.textContent = '● 正在录音...';
+          } catch (err) {
+            showToast('无法访问麦克风', 'warn');
+          }
+        });
+
+        stopRecBtn?.addEventListener('click', () => {
+          if (proMediaRecorder && proMediaRecorder.state !== 'inactive') proMediaRecorder.stop();
+          if (startRecBtn) {
+            startRecBtn.disabled = false;
+            startRecBtn.style.opacity = '1';
+          }
+          if (stopRecBtn) {
+            stopRecBtn.disabled = true;
+            stopRecBtn.style.opacity = '0.5';
+          }
+        });
+
+        pushAudioBtn?.addEventListener('click', () => {
+          if (!proRecordedDataUrl) return;
+          const noteId = `vn-${Date.now()}`;
+          lastAlertVoiceId = noteId;
+          state.latestVoiceNote = {
+            id: noteId,
+            sender: '老师',
+            audioDataUrl: proRecordedDataUrl,
+            timeStr: formatNow(),
+          };
+          saveState();
+          triggerRemoteBlinkAlert({
+            badge: '🎙 手机遥控老师原声',
+            message: '老师发来一段语音提醒，正在播放',
+            meta: `老师 · ${state.latestVoiceNote.timeStr}`,
+            audioDataUrl: proRecordedDataUrl,
+          });
+          showToast('已推送老师原声至大屏', 'success');
+        });
+
+        document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
+          document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+          exportWholeClassExcel();
+        });
+
+        document.getElementById('openSyncConfigBtn')?.addEventListener('click', () => {
+          document.getElementById('moreMenuDropdown')?.classList.add('hidden');
+          document.getElementById('cfgRoomIdInput').value = state.roomId || '305';
+          document.getElementById('cfgFirebaseUrlInput').value = state.firebaseUrl || DEFAULT_FIREBASE_URL;
+          const times = state.schedule?.periodTimes || [];
+          const timesEl = document.getElementById('cfgPeriodTimesInput');
+          if (timesEl) timesEl.value = times.map((t) => `${t.start}-${t.end}`).join('\n');
+          const m = document.getElementById('syncConfigModal');
+          m?.classList.remove('hidden');
+          m?.style.setProperty('display', 'flex');
+        });
+        document.getElementById('closeSyncConfigBtn')?.addEventListener('click', () => {
+          document.getElementById('syncConfigModal')?.classList.add('hidden');
+        });
+        document.getElementById('pullCloudNowBtn')?.addEventListener('click', () => pullFromCloud(true));
+        document.getElementById('saveSyncConfigBtn')?.addEventListener('click', () => {
+          state.roomId = (document.getElementById('cfgRoomIdInput')?.value || '').trim() || '305';
+          state.firebaseUrl = (document.getElementById('cfgFirebaseUrlInput')?.value || '').trim() || DEFAULT_FIREBASE_URL;
+          const rawTimes = (document.getElementById('cfgPeriodTimesInput')?.value || '').trim();
+          if (rawTimes) {
+            const parsedTimes = rawTimes
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => {
+                const m = line.match(/(\d{1,2}:\d{2})\s*[-~至]\s*(\d{1,2}:\d{2})/);
+                return m ? { start: m[1].padStart(5, '0'), end: m[2].padStart(5, '0') } : null;
+              })
+              .filter(Boolean);
+            if (parsedTimes.length) state.schedule.periodTimes = parsedTimes;
+          }
+          document.getElementById('syncConfigModal')?.classList.add('hidden');
+          saveState();
+          renderMain();
+          showToast('设置已保存', 'success');
+        });
+
+        document.getElementById('closeTermRecapBtn')?.addEventListener('click', () => {
+          document.getElementById('termRecapModal')?.classList.add('hidden');
+        });
+        document.getElementById('recapViewReportBtn')?.addEventListener('click', () => {
+          document.getElementById('termRecapModal')?.classList.add('hidden');
+          switchTab('report');
+        });
+        document.getElementById('archiveNextTermBtn')?.addEventListener('click', () => {
+          state.archivedTerms.push({ termName: state.termName, archivedAt: formatNow(), studentCount: state.students.length });
+          state.termName = '新学期 · 扬帆起航';
+          saveState();
+          document.getElementById('termRecapModal')?.classList.add('hidden');
+          renderMain();
+          showToast('已开启新学期', 'success');
+        });
+
+        window.addEventListener('resize', () => {
+          applyResponsiveNavLayout();
+          if (!portalMode && currentTab === 'board') renderBoardTab(document.getElementById('appMain'));
+        });
+
+        // 每秒更新时钟、主题自动时段检测、零点刷新、「现在上什么课」卡片与教师模式 10 分钟自动退出
+        setInterval(() => {
+          const d = new Date();
+          const clock = document.getElementById('headerClockPill');
+          if (clock) {
+            clock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+          }
+
+          if (getThemePref() === 'auto' && d.getMinutes() === 0 && d.getSeconds() === 0) {
+            applyResolvedTheme();
+          }
+
+          const currentReal = getRealTodayInfo();
+          if (currentReal.dateStr !== lastCheckedDateStr) {
+            lastCheckedDateStr = currentReal.dateStr;
+            state.schedule.activeDay = currentReal.scheduleDayKey;
+            if (state.tempScheduleOverrides) {
+              Object.keys(state.tempScheduleOverrides).forEach((k) => {
+                if (k !== currentReal.dateStr) delete state.tempScheduleOverrides[k];
+              });
+            }
+            renderMain();
+          }
+
+          const heroCard = document.getElementById('nowLessonHeroCard');
+          if (heroCard) {
+            const info = computeNowLessonCardData();
+            const badgeEl = document.getElementById('nowCardBadge');
+            const nextEl = document.getElementById('nowCardNextLine');
+            const courseEl = document.getElementById('nowCardCourseTitle');
+            const cdEl = document.getElementById('nowCardCountdownLabel');
+            const subEl = document.getElementById('nowCardSubLine');
+            const barEl = document.getElementById('nowCardProgressBar');
+            if (badgeEl) {
+              badgeEl.textContent = info.badgeText;
+              badgeEl.style.background = info.softBg;
+              badgeEl.style.color = info.accentColor;
+            }
+            if (nextEl) nextEl.textContent = info.nextLine;
+            if (courseEl) courseEl.textContent = info.courseTitle;
+            if (cdEl) {
+              cdEl.textContent = info.countdownLabel;
+              cdEl.style.color = info.accentColor;
+            }
+            if (subEl) subEl.textContent = info.subLine;
+            if (barEl) {
+              barEl.style.width = `${info.percent}%`;
+              barEl.style.background = info.accentColor;
+            }
+          }
+
+          if (isTeacherMode) {
+            const idleSec = Math.floor((Date.now() - lastTeacherActivityAt) / 1000);
+            const warnBanner = document.getElementById('idleWarnBanner');
+            const secSpan = document.getElementById('idleCountdownSec');
+            if (idleSec >= 600) {
+              exitTeacherMode('教师模式已连续 10 分钟无操作，已自动退回大屏模式');
+            } else if (idleSec >= 570) {
+              warnBanner?.classList.remove('hidden');
+              if (secSpan) secSpan.textContent = String(600 - idleSec);
+            } else {
+              warnBanner?.classList.add('hidden');
+            }
+          }
+
+          if (examRunning) {
+            if (examSecondsLeft > 0) {
+              examSecondsLeft -= 1;
+              syncExamUI();
+            } else {
+              examRunning = false;
+              syncExamUI();
+              showToast('计时结束！', 'warn');
+            }
+          }
+        }, 1000);
+
+        setInterval(() => {
+          const activeTag = document.activeElement?.tagName;
+          if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+          pullFromCloud(false);
+        }, 4000);
+      }
+
+      function init() {
+        applyResolvedTheme();
+        bindGlobalEvents();
+        if (portalMode === 'parent' || portalMode === 'student') {
+          renderPortalView();
+        } else {
+          renderMain();
+        }
+        pullFromCloud(false);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
